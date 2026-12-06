@@ -2,6 +2,8 @@ import { categories, societies } from '../data.js'
 import { categoryLabel, strings, timeAgo, whatsappMessage } from '../strings.js'
 import { whatsappShareUrl } from '../share.js'
 import { REPORT_REASONS } from '../components/ReportModal.jsx'
+import { RateCardView } from '../components/RateCard.jsx'
+import { WorkPhotosGallery } from '../components/WorkPhotos.jsx'
 import { Avatar, Icon, IconButton, Link, Pill, ScreenHeader } from '../components/ui.jsx'
 
 function Stat({ value, label, flash }) {
@@ -19,6 +21,7 @@ function Actions({ t, worker, waHref, onVouchClick, onWhatsAppClick, vertical = 
   const call = (
     <a
       href={'tel:+91' + worker.phone}
+      data-worker-id={worker.id}
       className="press app-on-amber flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-amber px-2 text-[14px] font-semibold text-ink md:text-[15px]"
     >
       <Icon.Phone className="h-5 w-5 shrink-0" /> {t.call}
@@ -30,6 +33,7 @@ function Actions({ t, worker, waHref, onVouchClick, onWhatsAppClick, vertical = 
       target="_blank"
       rel="noopener noreferrer"
       onClick={() => onWhatsAppClick(worker)}
+      data-worker-id={worker.id}
       aria-label={t.whatsapp}
       className={`press flex h-12 items-center justify-center gap-2 rounded-xl bg-whatsapp text-[15px] font-semibold text-white ${
         vertical ? 'flex-1' : 'w-12 shrink-0'
@@ -76,6 +80,7 @@ export default function WorkerScreen({
   onFavouriteToggle,
   onVouchClick,
   onReportClick,
+  onRequestClick,
   onWhatsAppClick,
 }) {
   const t = strings[lang]
@@ -158,6 +163,16 @@ export default function WorkerScreen({
                 <p className="mt-0.5 text-[14px] text-inksoft">
                   {category.icon} {categoryLabel(category, lang)}
                 </p>
+                {worker.extraCategoryIds?.length > 0 && (
+                  <p className="mt-0.5 text-[13px] text-inksoft">
+                    {t.alsoDoes}:{' '}
+                    {worker.extraCategoryIds
+                      .map((id) => categories.find((c) => c.id === id))
+                      .filter(Boolean)
+                      .map((c) => `${c.icon} ${categoryLabel(c, lang)}`)
+                      .join(', ')}
+                  </p>
+                )}
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {worker.verified && (
                     <Pill tone="green">
@@ -197,28 +212,48 @@ export default function WorkerScreen({
             )}
           </section>
 
+          {worker.applicationId && (
+            <button
+              type="button"
+              onClick={() => onRequestClick(worker)}
+              className="press flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-amber bg-card text-[15px] font-semibold text-amberdeep hover:bg-ambertint/40"
+            >
+              {t.reqSend}
+            </button>
+          )}
+
+          <RateCardView lang={lang} rates={worker.rates} />
+          <WorkPhotosGallery lang={lang} photos={worker.photos} />
+
           {/* Called by */}
           <section className={`rounded-2xl border border-line bg-card p-5 shadow-card ${flash ? 'vouch-flash-block' : ''}`}>
             <h3 className="text-[16px] font-semibold text-ink">
               {t.calledByTitle} <span className="text-amberdeep">({worker.vouchCount})</span>
             </h3>
             <ul className="mt-3 flex flex-wrap gap-2" role="list">
-              {flats.map((flat, index) => (
-                <li
-                  key={`${flat}-${index}`}
-                  className={`rounded-lg bg-ambertint px-2.5 py-1 text-[13px] font-semibold text-amberdeep ${
-                    flash && index === 0 ? 'vouch-flash-flat' : ''
-                  }`}
-                >
-                  {flat}
-                </li>
-              ))}
+              {flats.map((flat, index) => {
+                const confirmed = worker.verifiedFlats?.includes(flat)
+                return (
+                  <li
+                    key={`${flat}-${index}`}
+                    className={`rounded-lg px-2.5 py-1 text-[13px] font-semibold ${
+                      confirmed ? 'bg-verified/15 text-verified' : 'bg-ambertint text-amberdeep'
+                    } ${flash && index === 0 ? 'vouch-flash-flat' : ''}`}
+                  >
+                    {confirmed && '✓ '}
+                    {flat}
+                  </li>
+                )
+              })}
               {hiddenFlats > 0 && (
                 <li className="rounded-lg bg-paper px-2.5 py-1 text-[13px] text-inksoft">
                   +{hiddenFlats} {t.moreSuffix}
                 </li>
               )}
             </ul>
+            {worker.verifiedFlats?.length > 0 && (
+              <p className="mt-3 text-[12px] text-inksoft">{t.verifiedFlatLegend}</p>
+            )}
           </section>
 
           {/* Reviews */}

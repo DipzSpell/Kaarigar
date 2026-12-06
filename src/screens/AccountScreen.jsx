@@ -3,6 +3,8 @@ import { strings } from '../strings.js'
 import { LangSwitch } from '../components/Nav.jsx'
 import { Avatar, Icon, Link, Pill } from '../components/ui.jsx'
 import { maskPhone } from '../accounts.js'
+import { flatStatusLabel } from './SocietyScreen.jsx'
+import RequestList from '../components/RequestList.jsx'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 import { TabHeader } from './SavedScreen.jsx'
 
@@ -14,7 +16,7 @@ function Row({ children, className = '' }) {
   )
 }
 
-export default function AccountScreen({ lang, onLangChange, theme, onThemeToggle, society, workers, user, onLogout, onSocietyClick }) {
+export default function AccountScreen({ lang, onLangChange, theme, onThemeToggle, society, workers, user, requests = [], onVouch, onToast, onLogout, onSocietyClick }) {
   const t = strings[lang]
   const totalVouches = workers.reduce((sum, w) => sum + w.vouchCount, 0)
 
@@ -34,9 +36,12 @@ export default function AccountScreen({ lang, onLangChange, theme, onThemeToggle
                     +91 {maskPhone(user.phone)}
                     {user.flat && ` · ${user.flat}, ${societies.find((s) => s.id === user.societyId)?.name ?? ''}`}
                   </p>
-                  <Pill tone={user.role === 'kaarigar' ? 'amber' : 'green'} className="mt-1.5">
-                    {user.role === 'kaarigar' ? t.kaarigarBadge : t.residentBadge} · ✓ {t.phoneVerified}
-                  </Pill>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    <Pill tone={user.role === 'kaarigar' ? 'amber' : 'green'}>
+                      {user.role === 'kaarigar' ? t.kaarigarBadge : t.residentBadge} · ✓ {t.phoneVerified}
+                    </Pill>
+                    {user.isSecretary && <Pill tone="neutral">{t.secretaryBadge}</Pill>}
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -62,6 +67,33 @@ export default function AccountScreen({ lang, onLangChange, theme, onThemeToggle
             )}
           </section>
 
+          {/* Flat verification status for residents */}
+          {user?.role === 'resident' && (
+            <section
+              className={`rounded-2xl border p-4 ${
+                user.flatStatus === 'verified'
+                  ? 'border-verified/40 bg-verified/10'
+                  : user.flatStatus === 'rejected'
+                    ? 'border-danger/40 bg-danger/10'
+                    : 'border-amber/50 bg-ambertint/60'
+              }`}
+            >
+              <p className="text-[15px] font-semibold text-ink">
+                {user.flatStatus === 'verified' ? '✓' : user.flatStatus === 'rejected' ? '✗' : '⏳'}{' '}
+                {flatStatusLabel(t, user.flatStatus)} · {user.flat}
+              </p>
+              {user.flatStatus === 'pending' && <p className="mt-1 text-[13px] text-inksoft">{t.flatPendingHelp}</p>}
+            </section>
+          )}
+
+          {/* Job requests I sent */}
+          {user?.role === 'resident' && requests.length > 0 && (
+            <section>
+              <h2 className="mb-2.5 text-[16px] font-semibold text-ink">{t.reqMine}</h2>
+              <RequestList lang={lang} requests={requests} mode="resident" workers={workers} onToast={onToast} onVouch={onVouch} />
+            </section>
+          )}
+
           {/* Kaarigar + team links */}
           <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
             <Link to="/partner" className="flex items-center gap-3 border-b border-line p-4 hover:bg-paper">
@@ -74,6 +106,16 @@ export default function AccountScreen({ lang, onLangChange, theme, onThemeToggle
               </span>
               <Icon.ChevronRight className="h-5 w-5 shrink-0 text-inksoft" />
             </Link>
+            {user?.isSecretary && (
+              <Link to="/society" className="flex items-center gap-3 border-b border-line p-4 hover:bg-paper">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-verified/15 text-[20px]" aria-hidden="true">🏢</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-ink">{t.societyPanel}</span>
+                  <span className="block truncate text-[13px] text-inksoft">{t.societyPanelSub}</span>
+                </span>
+                <Icon.ChevronRight className="h-5 w-5 shrink-0 text-inksoft" />
+              </Link>
+            )}
             <Link to="/team" className="flex items-center gap-3 p-4 hover:bg-paper">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-paper text-inksoft">
                 <Icon.Shield className="h-5 w-5" />

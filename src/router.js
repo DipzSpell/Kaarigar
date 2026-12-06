@@ -41,7 +41,7 @@ export function matchRoute(path) {
   if (parts[0] === 'w' && parts[1]) return { name: 'worker', id: parts[1] }
   if (parts[0] === 'partner' && parts[1] === 'apply') return { name: 'apply' }
   if (parts[0] === 'team' && parts[1]) return { name: 'teamApp', id: parts[1] }
-  if (['search', 'saved', 'account', 'login', 'partner', 'team'].includes(parts[0])) {
+  if (['search', 'saved', 'account', 'login', 'partner', 'team', 'society', 'now'].includes(parts[0])) {
     return { name: parts[0] }
   }
   return { name: 'home' }

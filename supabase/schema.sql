@@ -36,31 +36,83 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now(),
   constraint resident_has_flat check (role <> 'resident' or (society_id is not null and flat is not null))
 );
+-- Flat verification by the society secretary (added later; safe to re-run).
+alter table public.profiles add column if not exists flat_status text not null default 'pending';
+alter table public.profiles add column if not exists is_secretary boolean not null default false;
+alter table public.profiles add column if not exists verified_by uuid;
+alter table public.profiles add column if not exists verified_at timestamptz;
+alter table public.profiles drop constraint if exists profiles_flat_status_check;
+alter table public.profiles add constraint profiles_flat_status_check
+  check (flat_status in ('pending', 'verified', 'rejected'));
+
+-- Is the current user the secretary of this society?
+create or replace function public.is_secretary_of(society text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.profiles
+     where id = auth.uid() and is_secretary and role = 'resident' and society_id = society
+  );
+$$;
+
 alter table public.profiles enable row level security;
 drop policy if exists "read own profile" on public.profiles;
 drop policy if exists "create own profile" on public.profiles;
 drop policy if exists "update own profile" on public.profiles;
-create policy "read own profile"   on public.profiles for select using (id = auth.uid() or public.is_team());
+drop policy if exists "secretary or team updates" on public.profiles;
+create policy "read own profile"   on public.profiles for select using (
+  id = auth.uid() or public.is_team() or (role = 'resident' and public.is_secretary_of(society_id))
+);
 create policy "create own profile" on public.profiles for insert with check (id = auth.uid());
 create policy "update own profile" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
+create policy "secretary or team updates" on public.profiles for update using (
+  public.is_team() or (role = 'resident' and public.is_secretary_of(society_id))
+);
 
 -- Phone always comes from the OTP-verified auth user; role, flat and society
 -- can't be changed later by the user.
 create or replace function public.profiles_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  new.phone := regexp_replace(coalesce((select phone from auth.users where id = new.id), ''), '^\+?91', '');
-  if new.flat is not null then new.flat := upper(trim(new.flat)); end if;
-  if tg_op = 'UPDATE' then
-    new.role := old.role;
-    -- Flat and society are locked once set, so nobody can hop flats to
-    -- vouch again. Only the team can correct them.
+  if tg_op = 'INSERT' then
+    new.phone := regexp_replace(coalesce((select phone from auth.users where id = new.id), ''), '^\+?91', '');
+    if new.flat is not null then new.flat := upper(trim(new.flat)); end if;
     if not public.is_team() then
-      new.flat := old.flat;
-      new.society_id := old.society_id;
+      new.flat_status := 'pending';
+      new.is_secretary := false;
+      new.verified_by := null;
+      new.verified_at := null;
     end if;
+    return new;
   end if;
-  return new;
+
+  -- UPDATE. Phone and role never change.
+  new.phone := old.phone;
+  new.role := old.role;
+  if public.is_team() then
+    if new.flat_status is distinct from old.flat_status then
+      new.verified_by := auth.uid();
+      new.verified_at := now();
+    end if;
+    return new;
+  end if;
+
+  if old.id = auth.uid() then
+    -- Your own profile: only the name can change. Flat, society and
+    -- verification are locked, so nobody can hop flats to vouch again.
+    old.name := new.name;
+    return old;
+  end if;
+
+  -- A secretary confirming a resident of their own society: only the
+  -- flat status may change.
+  if public.is_secretary_of(old.society_id) and old.role = 'resident' then
+    old.flat_status := new.flat_status;
+    old.verified_by := auth.uid();
+    old.verified_at := now();
+    return old;
+  end if;
+
+  raise exception 'Not allowed';
 end $$;
 drop trigger if exists profiles_guard on public.profiles;
 create trigger profiles_guard before insert or update on public.profiles
@@ -142,7 +194,23 @@ begin
     -- Once live, only availability and visit charge can change.
     old.live := jsonb_build_object(
       'availableToday', coalesce((new.live ->> 'availableToday')::boolean, true),
-      'visitCharge', least(greatest(coalesce((new.live ->> 'visitCharge')::int, 0), 0), 5000));
+      'visitCharge', least(greatest(coalesce((new.live ->> 'visitCharge')::int, 0), 0), 5000),
+      -- rate card: a list of at most 8 { name, price } rows
+      'rates', case
+        when jsonb_typeof(new.live -> 'rates') = 'array' and jsonb_array_length(new.live -> 'rates') <= 8
+        then new.live -> 'rates'
+        else coalesce(old.live -> 'rates', '[]'::jsonb)
+      end,
+      -- work photos: at most 6, and only files from the kaarigar's own folder
+      'photos', case
+        when jsonb_typeof(new.live -> 'photos') = 'array'
+         and jsonb_array_length(new.live -> 'photos') <= 6
+         and not exists (
+           select 1 from jsonb_array_elements(new.live -> 'photos') p
+            where (p ->> 'id') not like 'sb:avatars/' || auth.uid()::text || '/%')
+        then new.live -> 'photos'
+        else coalesce(old.live -> 'photos', '[]'::jsonb)
+      end);
     old.updated_at := now();
     return old;
   end if;
@@ -274,10 +342,12 @@ create trigger applications_on_approve after update on public.applications
 -- A view (runs as its owner, so it bypasses RLS on purpose) that exposes
 -- ONLY the safe columns of approved applications — never documents,
 -- Aadhaar, address, references or emergency contacts.
-create or replace view public.public_listings as
+drop view if exists public.public_listings;
+create view public.public_listings as
 select id,
        data ->> 'fullName'                                       as name,
        data ->> 'trade'                                          as trade,
+       coalesce(data -> 'extraTrades', '[]'::jsonb)              as extra_trades,
        data -> 'societies'                                       as societies,
        phone,
        coalesce((data ->> 'experience')::int, 0)                 as experience,
@@ -285,10 +355,25 @@ select id,
        coalesce((live ->> 'visitCharge')::int, (data ->> 'visitCharge')::int, 0) as visit_charge,
        coalesce((live ->> 'availableToday')::boolean, true)      as available_today,
        docs ->> 'photo'                                          as photo,
+       coalesce(live -> 'rates', data -> 'rates', '[]'::jsonb)   as rates,
+       coalesce(live -> 'photos', '[]'::jsonb)                   as photos,
        updated_at
   from public.applications
  where type = 'application' and status = 'approved';
 grant select on public.public_listings to anon, authenticated;
+
+-- Vouches with whether the society has confirmed that resident's flat.
+-- Exposes no names or phone numbers, only a yes/no per vouch.
+drop view if exists public.public_vouches;
+create view public.public_vouches as
+select v.worker_id,
+       v.flat_number,
+       v.review,
+       v.created_at,
+       coalesce(p.flat_status = 'verified', false) as flat_verified
+  from public.vouches v
+  left join public.profiles p on p.id = v.account_id;
+grant select on public.public_vouches to anon, authenticated;
 
 -- ---------- storage ----------
 -- avatars: public (profile photos appear on listings).
@@ -311,6 +396,117 @@ create policy "read own docs or team" on storage.objects for select to authentic
 );
 create policy "delete own files" on storage.objects for delete to authenticated using (
   bucket_id in ('avatars', 'kyc-docs') and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+-- ---------- job requests (resident -> approved kaarigar) ----------
+create table if not exists public.job_requests (
+  id             uuid primary key default gen_random_uuid(),
+  worker_id      text not null,
+  application_id text not null references public.applications on delete cascade,
+  kaarigar_id    uuid references public.profiles on delete set null,
+  resident_id    uuid not null default auth.uid() references public.profiles on delete cascade,
+  resident_name  text,
+  flat           text,
+  society_id     text,
+  contact_phone  text,  -- the resident's number, shared only once accepted
+  problem        text not null check (char_length(problem) between 5 and 300),
+  when_needed    text not null check (when_needed in ('today', 'tomorrow', 'week')),
+  slot           text not null check (slot in ('morning', 'afternoon', 'evening')),
+  photo          text,
+  status         text not null default 'sent'
+                 check (status in ('sent', 'accepted', 'declined', 'done', 'cancelled')),
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+alter table public.job_requests enable row level security;
+drop policy if exists "parties read requests" on public.job_requests;
+drop policy if exists "residents send requests" on public.job_requests;
+drop policy if exists "parties update requests" on public.job_requests;
+create policy "parties read requests" on public.job_requests for select using (
+  resident_id = auth.uid() or kaarigar_id = auth.uid() or public.is_team()
+);
+create policy "residents send requests" on public.job_requests for insert with check (
+  exists (select 1 from public.profiles where id = auth.uid() and role = 'resident')
+);
+create policy "parties update requests" on public.job_requests for update using (
+  resident_id = auth.uid() or kaarigar_id = auth.uid() or public.is_team()
+);
+
+create or replace function public.job_requests_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  me public.profiles;
+  app public.applications;
+begin
+  new.updated_at := now();
+  if tg_op = 'INSERT' then
+    select * into me from public.profiles where id = auth.uid();
+    select * into app from public.applications
+     where id = new.application_id and type = 'application' and status = 'approved';
+    if app.id is null then raise exception 'Kaarigar is not listed'; end if;
+    new.resident_id := me.id;
+    new.resident_name := me.name;
+    new.flat := me.flat;
+    new.society_id := me.society_id;
+    new.kaarigar_id := app.account_id;
+    new.worker_id := 'a-' || app.id || '-' || coalesce(me.society_id, '');
+    new.status := 'sent';
+    new.contact_phone := null;
+    return new;
+  end if;
+
+  if public.is_team() then return new; end if;
+
+  -- Only the status moves; everything else stays as it was.
+  if auth.uid() = old.kaarigar_id
+     and ((old.status = 'sent' and new.status in ('accepted', 'declined'))
+       or (old.status = 'accepted' and new.status = 'done')) then
+    old.status := new.status;
+    if new.status = 'accepted' then
+      old.contact_phone := (select phone from public.profiles where id = old.resident_id);
+    end if;
+  elsif auth.uid() = old.resident_id and old.status = 'sent' and new.status = 'cancelled' then
+    old.status := 'cancelled';
+  else
+    raise exception 'Not allowed';
+  end if;
+  old.updated_at := now();
+  return old;
+end $$;
+drop trigger if exists job_requests_guard on public.job_requests;
+create trigger job_requests_guard before insert or update on public.job_requests
+  for each row execute function public.job_requests_guard();
+
+-- ---------- listing analytics (views, call and WhatsApp taps) ----------
+create table if not exists public.listing_events (
+  id             bigint generated always as identity primary key,
+  worker_id      text not null,
+  application_id text not null references public.applications on delete cascade,
+  kind           text not null check (kind in ('view', 'call', 'whatsapp')),
+  created_at     timestamptz not null default now()
+);
+create index if not exists listing_events_app_time on public.listing_events (application_id, created_at);
+alter table public.listing_events enable row level security;
+drop policy if exists "anyone logs events" on public.listing_events;
+drop policy if exists "owner reads events" on public.listing_events;
+-- Is this an approved listing? Runs as the owner, because logged-out
+-- visitors can't read applications themselves.
+create or replace function public.is_live_listing(app_id text, listing_id text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.applications a
+     where a.id = app_id and a.type = 'application' and a.status = 'approved'
+       and listing_id like 'a-' || a.id || '-%'
+  );
+$$;
+-- Anyone (even logged out) can log an event for an approved listing...
+create policy "anyone logs events" on public.listing_events for insert to anon, authenticated with check (
+  public.is_live_listing(application_id, worker_id)
+);
+-- ...but only that kaarigar and the team can read the numbers.
+create policy "owner reads events" on public.listing_events for select using (
+  public.is_team()
+  or exists (select 1 from public.applications a where a.id = application_id and a.account_id = auth.uid())
 );
 
 -- ---------- add a team member ----------

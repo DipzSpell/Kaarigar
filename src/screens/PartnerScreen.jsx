@@ -1,10 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { loadEvents } from '../events.js'
+import { backend } from '../supabase.js'
 import { categories, societies } from '../data.js'
 import { categoryLabel, strings } from '../strings.js'
 import { applicationFor, loadDraft, updateApplication } from '../accounts.js'
 import { navigate } from '../router.js'
 import { FilePreview } from '../components/FileField.jsx'
 import { Icon, Link, Pill, ScreenHeader } from '../components/ui.jsx'
+import RequestList from '../components/RequestList.jsx'
+import { RateCardEditor, cleanRates, ratesError } from '../components/RateCard.jsx'
+import { WorkPhotosEditor } from '../components/WorkPhotos.jsx'
 
 const STATUS_ORDER = ['submitted', 'in_review', 'approved']
 const STATUS_TONE = {
@@ -64,16 +69,89 @@ function Landing({ t, user }) {
   )
 }
 
-function StatusView({ t, lang, app, listings, onSaved }) {
+function StatsPanel({ t, appId, requests }) {
+  const [events, setEvents] = useState(null)
+  useEffect(() => {
+    let live = true
+    loadEvents(appId).then((list) => live && setEvents(list))
+    return () => {
+      live = false
+    }
+  }, [appId])
+
+  const count = (kind) => (events ?? []).filter((e) => e.kind === kind).length
+  const since = Date.now() - 30 * 86400000
+  const tiles = [
+    ['👀', count('view'), t.statViews],
+    ['📞', count('call'), t.statCalls],
+    ['💬', count('whatsapp'), t.statWhatsapp],
+    ['📝', requests.filter((r) => r.createdAt >= since).length, t.statRequests],
+  ]
+  // Views per day for the last 7 days, oldest first.
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const start = new Date()
+    start.setHours(0, 0, 0, 0)
+    start.setDate(start.getDate() - (6 - i))
+    const end = start.getTime() + 86400000
+    return {
+      label: start.toLocaleDateString('en-IN', { weekday: 'narrow' }),
+      n: (events ?? []).filter((e) => e.kind === 'view' && e.at >= start.getTime() && e.at < end).length,
+    }
+  })
+  const max = Math.max(1, ...days.map((d) => d.n))
+
+  return (
+    <section className="rounded-3xl border border-line bg-card p-5 shadow-card md:col-start-1">
+      <h2 className="text-[16px] font-semibold text-ink">📊 {t.statsTitle}</h2>
+      <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {tiles.map(([icon, value, label]) => (
+          <div key={label} className="rounded-2xl bg-paper p-3">
+            <dt className="text-[12px] text-inksoft">
+              {icon} {label}
+            </dt>
+            <dd className="mt-1 text-[24px] font-semibold leading-none text-ink">{events ? value : '…'}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-4 text-[12px] text-inksoft">{t.statsWeek}</p>
+      <div className="mt-2 flex h-20 items-end gap-1.5" role="img" aria-label={`${t.statsWeek}: ${days.map((d) => d.n).join(', ')}`}>
+        {days.map((d, i) => (
+          <div key={i} className="flex flex-1 flex-col items-center gap-1">
+            <div className="w-full rounded-t-md bg-amber" style={{ height: `${Math.max(4, (d.n / max) * 64)}px` }} title={String(d.n)} />
+            <span className="text-[10px] text-inksoft">{d.label}</span>
+          </div>
+        ))}
+      </div>
+      {!backend && <p className="mt-3 text-[11px] text-inksoft">{t.statsLocalNote}</p>}
+    </section>
+  )
+}
+
+function StatusView({ t, lang, app, listings, workers, requests, onSaved }) {
   const [available, setAvailable] = useState(app.live?.availableToday ?? true)
   const [charge, setCharge] = useState(String(app.live?.visitCharge ?? app.data.visitCharge))
+  const [rates, setRates] = useState(app.live?.rates ?? app.data.rates ?? [])
+  const [rateErr, setRateErr] = useState(null)
+  const [photos, setPhotos] = useState(app.live?.photos ?? [])
   const category = categories.find((c) => c.id === app.data.trade)
   const reached = STATUS_ORDER.indexOf(app.status === 'needs_info' ? 'in_review' : app.status)
   const editable = app.status === 'needs_info' || app.status === 'rejected'
 
   function save() {
+    if (ratesError(rates)) {
+      setRateErr(t.rateError)
+      return
+    }
+    setRateErr(null)
     const value = Math.max(0, Math.min(5000, Number(charge) || 0))
-    updateApplication(app.id, { live: { availableToday: available, visitCharge: value } })
+    updateApplication(app.id, {
+      live: {
+        availableToday: available,
+        visitCharge: value,
+        rates: cleanRates(rates),
+        photos: photos.map((p) => ({ id: p.id, caption: p.caption.trim().slice(0, 40) })),
+      },
+    })
     onSaved(t.saved)
   }
 
@@ -135,8 +213,24 @@ function StatusView({ t, lang, app, listings, onSaved }) {
         )}
       </section>
 
+      {app.status === 'approved' && <StatsPanel t={t} appId={app.id} requests={requests} />}
+
       {app.status === 'approved' && (
-        <aside className="rounded-3xl border border-line bg-card p-5 shadow-card md:p-6">
+        <section className="md:col-start-1">
+          <h2 className="mb-2.5 text-[18px] font-semibold text-ink">
+            {t.reqIncoming}
+            {requests.filter((r) => r.status === 'sent').length > 0 && (
+              <span className="ml-2 rounded-full bg-danger px-2 py-0.5 text-[12px] text-white">
+                {requests.filter((r) => r.status === 'sent').length}
+              </span>
+            )}
+          </h2>
+          <RequestList lang={lang} requests={requests} mode="kaarigar" workers={workers} onToast={onSaved} />
+        </section>
+      )}
+
+      {app.status === 'approved' && (
+        <aside className="self-start rounded-3xl border border-line bg-card p-5 shadow-card md:col-start-2 md:row-span-3 md:row-start-1 md:p-6">
           <h3 className="text-[16px] font-semibold text-ink">{t.yourListing}</h3>
           <label className="mt-4 flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-paper p-3.5">
             <span className="text-[15px] text-ink">🟢 {t.availableToggle}</span>
@@ -159,6 +253,8 @@ function StatusView({ t, lang, app, listings, onSaved }) {
             onChange={(e) => setCharge(e.target.value)}
             className="mt-1.5 h-12 w-full rounded-xl border border-line bg-card px-3.5 text-[15px] text-ink focus:border-amber focus:outline-none"
           />
+          <RateCardEditor lang={lang} rates={rates} onChange={setRates} error={rateErr} />
+          <WorkPhotosEditor lang={lang} photos={photos} onChange={setPhotos} />
           <button
             type="button"
             onClick={save}
@@ -182,7 +278,7 @@ function StatusView({ t, lang, app, listings, onSaved }) {
   )
 }
 
-export default function PartnerScreen({ lang, user, applications, listings, onToast }) {
+export default function PartnerScreen({ lang, user, applications, listings, workers = [], requests = [], onToast }) {
   const t = strings[lang]
   const app = user?.role === 'kaarigar' ? applicationFor(user.id) : null
   // applications prop keeps this screen re-rendering when status changes.
@@ -197,6 +293,8 @@ export default function PartnerScreen({ lang, user, applications, listings, onTo
           lang={lang}
           app={app}
           listings={listings.filter((l) => l.applicationId === app.id)}
+          workers={workers}
+          requests={requests}
           onSaved={onToast}
         />
       ) : (

@@ -9,6 +9,7 @@ export const LANGS = [
   { id: 'en', label: 'EN' },
   { id: 'hinglish', label: 'Hin' },
   { id: 'hindi', label: 'हिं' },
+  { id: 'marathi', label: 'मरा' },
 ]
 
 export function LangSwitch({ lang, onLangChange, className = '' }) {
@@ -24,7 +25,7 @@ export function LangSwitch({ lang, onLangChange, className = '' }) {
           type="button"
           aria-pressed={lang === option.id}
           onClick={() => onLangChange(option.id)}
-          className={`press h-8 min-w-[40px] rounded-full px-2.5 text-[13px] ${
+          className={`press h-8 min-w-[36px] rounded-full px-2 text-[13px] ${
             lang === option.id
               ? 'app-on-amber bg-amber font-semibold text-ink'
               : 'text-inksoft hover:text-ink'

@@ -1,4 +1,5 @@
 import { onboardStrings } from './strings-onboard.js'
+import { marathi } from './strings-mr.js'
 
 export const strings = {
   en: {
@@ -517,6 +518,7 @@ export const strings = {
 }
 
 for (const lang of Object.keys(strings)) Object.assign(strings[lang], onboardStrings[lang])
+strings.marathi = marathi
 
 // "How long ago" in the chosen language, from a whole number of days.
 export function timeAgo(days, lang) {
@@ -530,6 +532,14 @@ export function timeAgo(days, lang) {
     if (d < 7) return `${d} days ago`
     if (d < 30) return weeks === 1 ? '1 week ago' : `${weeks} weeks ago`
     return months === 1 ? '1 month ago' : `${months} months ago`
+  }
+
+  if (lang === 'marathi') {
+    if (d === 0) return 'आज'
+    if (d === 1) return 'काल'
+    if (d < 7) return `${d} दिवसांपूर्वी`
+    if (d < 30) return weeks === 1 ? '1 आठवड्यापूर्वी' : `${weeks} आठवड्यांपूर्वी`
+    return months === 1 ? '1 महिन्यापूर्वी' : `${months} महिन्यांपूर्वी`
   }
 
   if (lang === 'hindi') {
@@ -548,7 +558,16 @@ export function timeAgo(days, lang) {
 }
 
 export function categoryLabel(category, lang) {
+  if (lang === 'marathi') return category.marathi ?? category.hindi
   return lang === 'hindi' ? category.hindi : category.name
+}
+
+// <html lang> / speech-recognition codes per app language.
+export const LANG_CODES = {
+  en: { html: 'en', speech: 'en-IN' },
+  hinglish: { html: 'en', speech: 'hi-IN' },
+  hindi: { html: 'hi', speech: 'hi-IN' },
+  marathi: { html: 'mr', speech: 'mr-IN' },
 }
 
 export function whatsappMessage({ worker, society, category }) {

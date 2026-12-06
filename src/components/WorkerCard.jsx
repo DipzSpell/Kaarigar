@@ -1,4 +1,4 @@
-import { strings, whatsappMessage } from '../strings.js'
+import { categoryLabel, strings, whatsappMessage } from '../strings.js'
 import { Avatar, Icon, Link, Pill } from './ui.jsx'
 
 // List card: tap anywhere to open the profile; Call / WhatsApp right here.
@@ -46,7 +46,7 @@ export default function WorkerCard({
             )}
           </div>
           <p className="mt-0.5 truncate text-[13px] text-inksoft">
-            {showCategory ? `${category.icon} ${lang === 'hindi' ? category.hindi : category.name}` : worker.note || '—'}
+            {showCategory ? `${category.icon} ${categoryLabel(category, lang)}` : worker.note || '—'}
           </p>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
@@ -97,6 +97,7 @@ export default function WorkerCard({
       <div className="mt-3.5 grid grid-cols-2 gap-2">
         <a
           href={'tel:+91' + worker.phone}
+          data-worker-id={worker.id}
           className="press app-on-amber flex h-11 items-center justify-center gap-2 rounded-xl bg-amber text-[14px] font-semibold text-ink"
         >
           <Icon.Phone className="h-4 w-4" /> {t.call}
@@ -106,6 +107,7 @@ export default function WorkerCard({
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => onWhatsAppClick(worker)}
+          data-worker-id={worker.id}
           className="press flex h-11 items-center justify-center gap-2 rounded-xl bg-whatsapp text-[14px] font-semibold text-white"
         >
           <Icon.Chat className="h-4 w-4" /> {t.whatsapp}

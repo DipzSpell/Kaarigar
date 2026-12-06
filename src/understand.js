@@ -7,19 +7,19 @@
 const KEYWORDS = {
   ac: [
     'ac', 'a.c', 'aircon', 'air conditioner', 'cooling', 'thanda', 'thandi',
-    'gas filling', 'split', 'compressor', 'एसी', 'ठंडा', 'ठंडी', 'कूलिंग',
+    'gas filling', 'split', 'compressor', 'एसी', 'ठंडा', 'ठंडी', 'कूलिंग', 'थंड',
   ],
   plumbing: [
     'nal', 'tap', 'leak', 'leakage', 'tapak', 'tapakta', 'tapak raha', 'pipe',
     'paani', 'pani', 'water', 'drain', 'block', 'jam', 'flush', 'toilet',
     'basin', 'sink', 'tanki', 'tank', 'geyser', 'नल', 'पाइप', 'पानी', 'लीक',
-    'टपक', 'नाली', 'टंकी', 'गीज़र', 'फ्लश',
+    'टपक', 'नाली', 'टंकी', 'गीज़र', 'फ्लश', 'नळ', 'गळ', 'पाणी', 'गटार',
   ],
   electrical: [
     'bijli', 'light', 'switch', 'wiring', 'wire', 'fan', 'pankha', 'mcb',
     'fuse', 'short circuit', 'current', 'socket', 'plug', 'inverter',
     'tubelight', 'bulb', 'spark', 'meter', 'बिजली', 'पंखा', 'लाइट', 'स्विच',
-    'करंट', 'वायरिंग', 'बल्ब',
+    'करंट', 'वायरिंग', 'बल्ब', 'वीज', 'दिवा',
   ],
   tv: [
     'tv', 't.v', 'television', 'remote', 'set top', 'setup box', 'dish',
@@ -29,16 +29,16 @@ const KEYWORDS = {
     'door', 'darwaza', 'darwaja', 'furniture', 'table', 'chair', 'kursi',
     'cupboard', 'almari', 'almirah', 'lakdi', 'wood', 'wooden', 'bed', 'palang',
     'drawer', 'hinge', 'kabja', 'shelf', 'wardrobe', 'बढ़ई', 'दरवाज़ा',
-    'दरवाजा', 'लकड़ी', 'अलमारी', 'कुर्सी', 'पलंग',
+    'दरवाजा', 'लकड़ी', 'अलमारी', 'कुर्सी', 'पलंग', 'सुतार', 'लाकूड', 'कपाट', 'खुर्ची',
   ],
   painting: [
     'paint', 'painting', 'rang', 'colour', 'color', 'putty', 'deewar', 'diwar',
     'wall', 'polish', 'seelan', 'damp', 'peeling', 'पेंट', 'रंग', 'दीवार',
-    'पुट्टी', 'सीलन',
+    'पुट्टी', 'सीलन', 'भिंत', 'ओल', 'रंगकाम',
   ],
   tiles: [
     'tile', 'tiles', 'floor', 'flooring', 'marble', 'granite', 'renovation',
-    'farsh', 'grout', 'kitchen platform', 'टाइल', 'फर्श', 'मार्बल',
+    'farsh', 'grout', 'kitchen platform', 'टाइल', 'फर्श', 'मार्बल', 'फरशी',
   ],
 }
 

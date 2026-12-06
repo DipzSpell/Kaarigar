@@ -1,4 +1,4 @@
-import { categories } from './data.js'
+import { categories, doesTrade } from './data.js'
 import { categoryLabel, strings } from './strings.js'
 
 // A WhatsApp-ready list of the most-vouched kaarigar. With a categoryId it
@@ -17,12 +17,12 @@ export function shareText({ workers, society, categoryId, lang }) {
     const category = categories.find((c) => c.id === categoryId)
     body = [
       `${category.icon} ${categoryLabel(category, lang)}`,
-      ...inSociety.filter((w) => w.categoryId === categoryId).slice(0, 5).map(line),
+      ...inSociety.filter((w) => doesTrade(w, categoryId)).slice(0, 5).map(line),
     ].join('\n')
   } else {
     body = categories
       .map((category) => {
-        const top = inSociety.find((w) => w.categoryId === category.id)
+        const top = inSociety.find((w) => doesTrade(w, category.id))
         return top ? `${category.icon} ${categoryLabel(category, lang)}: ${line(top).slice(2)}` : null
       })
       .filter(Boolean)

@@ -1,11 +1,11 @@
 export const categories = [
-  { id: 'ac',         name: 'AC repair',          hindi: 'एसी रिपेयर',   icon: '❄️' },
-  { id: 'plumbing',   name: 'Plumbing',           hindi: 'नल-पाइप',     icon: '🚰' },
-  { id: 'electrical', name: 'Electrical',         hindi: 'बिजली का काम', icon: '💡' },
-  { id: 'tv',         name: 'TV repair',          hindi: 'टीवी रिपेयर',  icon: '📺' },
-  { id: 'carpenter',  name: 'Carpenter',          hindi: 'बढ़ई',        icon: '🪚' },
-  { id: 'painting',   name: 'Painting',           hindi: 'पेंटिंग',      icon: '🎨' },
-  { id: 'tiles',      name: 'Tiles & renovation', hindi: 'टाइल्स',      icon: '🧱' },
+  { id: 'ac',         name: 'AC repair',          hindi: 'एसी रिपेयर',   icon: '❄️', marathi: 'एसी दुरुस्ती' },
+  { id: 'plumbing',   name: 'Plumbing',           hindi: 'नल-पाइप',     icon: '🚰', marathi: 'नळकाम' },
+  { id: 'electrical', name: 'Electrical',         hindi: 'बिजली का काम', icon: '💡', marathi: 'वीज काम' },
+  { id: 'tv',         name: 'TV repair',          hindi: 'टीवी रिपेयर',  icon: '📺', marathi: 'टीव्ही दुरुस्ती' },
+  { id: 'carpenter',  name: 'Carpenter',          hindi: 'बढ़ई',        icon: '🪚', marathi: 'सुतारकाम' },
+  { id: 'painting',   name: 'Painting',           hindi: 'पेंटिंग',      icon: '🎨', marathi: 'रंगकाम' },
+  { id: 'tiles',      name: 'Tiles & renovation', hindi: 'टाइल्स',      icon: '🧱', marathi: 'टाइल्स' },
 ];
 
 export const societies = [
@@ -30,6 +30,11 @@ export const workers = [
     visitCharge: 400,
     availableToday: true,
     verified: true,
+    rates: [
+      { name: 'Split AC servicing', price: 500 },
+      { name: 'Gas filling', price: 2500 },
+      { name: 'AC installation', price: 1500 },
+    ],
     reviews: [
       { flat: 'B-108', text: 'Time pe aaye, 20 min me gas check kar diya', daysAgo: 3 },
       { flat: 'A-101', text: 'Rate fixed bataya, baad me extra nahi maanga', daysAgo: 12 },
@@ -49,6 +54,10 @@ export const workers = [
     visitCharge: 350,
     availableToday: false,
     verified: true,
+    rates: [
+      { name: 'AC servicing', price: 450 },
+      { name: 'Gas filling', price: 2200 },
+    ],
     reviews: [
       { flat: 'C-105', text: 'Servicing achhi ki, filter bhi saaf kiya', daysAgo: 6 },
     ],
@@ -85,6 +94,11 @@ export const workers = [
     visitCharge: 300,
     availableToday: true,
     verified: true,
+    rates: [
+      { name: 'Tap fitting', price: 150 },
+      { name: 'Leakage repair', price: 300 },
+      { name: 'Flush tank repair', price: 400 },
+    ],
     reviews: [
       { flat: 'A-202', text: 'Raat ko bhi aa gaye leakage ke liye', daysAgo: 1 },
       { flat: 'C-301', text: 'Pipe badalne ka sahi rate liya', daysAgo: 15 },
@@ -101,9 +115,15 @@ export const workers = [
     yearsActive: 7,
     lastCalledDays: 7,
     note: 'Wiring, MCB, fan installation',
+    extraCategoryIds: ['tv'],
     visitCharge: 300,
     availableToday: false,
     verified: true,
+    rates: [
+      { name: 'Switch / socket change', price: 100 },
+      { name: 'Fan installation', price: 250 },
+      { name: 'MCB change', price: 300 },
+    ],
     reviews: [
       { flat: 'B-303', text: 'MCB wala issue turant samajh gaye', daysAgo: 8 },
     ],
@@ -122,6 +142,10 @@ export const workers = [
     visitCharge: 250,
     availableToday: true,
     verified: false,
+    rates: [
+      { name: 'LED TV repair (check)', price: 300 },
+      { name: 'Wall mounting', price: 500 },
+    ],
     reviews: [],
   },
   {
@@ -138,6 +162,11 @@ export const workers = [
     visitCharge: 500,
     availableToday: true,
     verified: true,
+    rates: [
+      { name: 'Hinge repair', price: 150 },
+      { name: 'Lock fitting', price: 250 },
+      { name: 'Cupboard repair', price: 600 },
+    ],
     reviews: [
       { flat: 'A-405', text: 'Almari ka kabja ek din me theek', daysAgo: 4 },
     ],
@@ -192,6 +221,10 @@ export const workers = [
     visitCharge: 2000,
     availableToday: true,
     verified: true,
+    rates: [
+      { name: 'One room painting', price: 6000 },
+      { name: 'Putty per wall', price: 1500 },
+    ],
     reviews: [
       { flat: 'B-7', text: 'Do kamre 3 din me paint, safai bhi ki', daysAgo: 60 },
     ],
@@ -246,6 +279,10 @@ export const workers = [
     visitCharge: 200,
     availableToday: true,
     verified: true,
+    rates: [
+      { name: 'Wiring check', price: 200 },
+      { name: 'Fan repair', price: 200 },
+    ],
     reviews: [
       { flat: 'Ghar 14', text: 'Gaon me sabse bharosemand', daysAgo: 1 },
     ],
@@ -283,3 +320,8 @@ export const workers = [
     reviews: [],
   },
 ];
+
+// Does this kaarigar do this trade? (main trade or one of their extras)
+export function doesTrade(worker, categoryId) {
+  return worker.categoryId === categoryId || (worker.extraCategoryIds ?? []).includes(categoryId)
+}

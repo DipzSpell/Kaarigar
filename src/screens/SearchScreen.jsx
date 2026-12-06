@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { categories } from '../data.js'
-import { categoryLabel, strings } from '../strings.js'
+import { categories, doesTrade } from '../data.js'
+import { LANG_CODES, categoryLabel, strings } from '../strings.js'
 import { aiEnabled, askKimi, matchLocal } from '../understand.js'
 import { back } from '../router.js'
 import WorkerCard from '../components/WorkerCard.jsx'
@@ -14,6 +14,7 @@ const SpeechRecognition =
 const EXAMPLES = {
   en: ['tap is leaking', 'AC not cooling', 'fan not working', 'door hinge broken', 'damp on the wall'],
   hinglish: ['nal tapak raha hai', 'AC thanda nahi kar raha', 'pankha nahi chal raha', 'darwaza toot gaya', 'deewar pe seelan'],
+  marathi: ['नळ गळतोय', 'एसी थंड करत नाही', 'पंखा चालत नाही', 'दरवाजा तुटला', 'भिंतीला ओल आली'],
   hindi: ['नल टपक रहा है', 'एसी ठंडा नहीं कर रहा', 'पंखा नहीं चल रहा', 'दरवाज़ा टूट गया', 'दीवार पर सीलन'],
 }
 
@@ -86,7 +87,7 @@ export default function SearchScreen({
       return
     }
     const recognition = new SpeechRecognition()
-    recognition.lang = lang === 'en' ? 'en-IN' : 'hi-IN'
+    recognition.lang = LANG_CODES[lang]?.speech ?? 'hi-IN'
     recognition.interimResults = false
     recognition.onresult = (event) => {
       const spoken = event.results[0][0].transcript
@@ -100,7 +101,7 @@ export default function SearchScreen({
     recognition.start()
   }
 
-  const count = (id) => here.filter((w) => w.categoryId === id).length
+  const count = (id) => here.filter((w) => doesTrade(w, id)).length
 
   return (
     <>

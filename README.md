@@ -21,7 +21,20 @@ re-learns the same names from scratch.
   and an optional one-line review, save them to "My kaarigar", or report a wrong number.
 - Know someone good who isn't listed? Add them — your flat becomes their first vouch.
 - Share your society's list on WhatsApp in one tap.
-- English, Hinglish and Hindi; light and dark mode; installable and works offline (PWA).
+- **"How was the work?"** — a while after you tap Call or WhatsApp, Home asks if the job went
+  well, so vouching takes one tap.
+- **Job requests** — send a kaarigar the problem, a photo and when you need them; they accept
+  or decline, and your number is shared only after they accept.
+- **Rate card and work photos** — kaarigar list their usual prices and before/after photos.
+- **Need someone now** — everyone marked free today, most trusted first; "free today" filter
+  on every trade.
+- **Several trades** — a kaarigar can add up to two more trades and appears in each.
+- **Kaarigar numbers** — profile views, call and WhatsApp taps, and requests in the last 30 days.
+- **Leaderboard** — the most called kaarigar in your society this month.
+- **Society secretary** — the team appoints a secretary, who confirms which resident lives in
+  which flat; vouches from confirmed flats show a ✓.
+- English, Hinglish, Hindi and Marathi; light and dark mode (follows the phone's setting until
+  you pick one); installable and works offline (PWA).
 
 ## App structure
 
@@ -41,6 +54,8 @@ button and shared links work on any static host:
 | `#/partner` | Kaarigar landing page, application status and own listing |
 | `#/partner/apply` | 5-step kaarigar application with document upload |
 | `#/team` | Verification team panel (PIN) — review, approve, reject |
+| `#/now` | Kaarigar free today in your society |
+| `#/society` | Society secretary panel — confirm residents' flats |
 
 ## Accounts and verification
 
@@ -61,7 +76,7 @@ button and shared links work on any static host:
 **Local demo mode** (no Supabase keys): OTPs are shown on screen, data stays in the browser
 and the team panel uses `VITE_TEAM_PIN`. **With Supabase** (above) all of this moves to the
 server. Still to do for a real launch: DigiLocker / Aadhaar e-KYC instead of card photos,
-and a way to confirm a resident really lives in the flat they signed up with.
+and SMS / push notifications for new job requests.
 
 ## Running locally
 
@@ -113,77 +128,14 @@ stored in Supabase and protected by database rules.
    Restart `npm run dev`. Login now uses real OTPs (6 digits) and the team panel asks for
    the team email and password instead of the PIN.
 
-What the database enforces (`supabase/schema.sql`, tested against Postgres with 35 checks):
+What the database enforces (`supabase/schema.sql`, tested against Postgres with 60 checks):
 residents vouch and report only as the flat on their profile, once per kaarigar, and can't
 change that flat later; kaarigar can't approve themselves or edit while under review; only
 the team sees applications and identity documents (private `kyc-docs` bucket); the public
 sees approved listings through a view that exposes no documents, Aadhaar, address or
-references.
-
-## App structure
-
-A responsive web app that behaves like a native one: bottom tab bar and fixed action bars on
-phones, a full website with a top navbar on desktop. Pages use hash routes, so the browser back
-button and shared links work on any static host:
-
-| Route | Screen |
-|---|---|
-| `#/` | Home — society picker, hero, services, most trusted kaarigar |
-| `#/c/:category` | Kaarigar for one trade in your society |
-| `#/w/:id` | Kaarigar profile — stats, flats that called them, reviews, call / WhatsApp / vouch |
-| `#/search` | Describe a problem (type or speak) or search by name |
-| `#/saved` | My kaarigar |
-| `#/account` | Profile, society, language, dark mode, about |
-| `#/login` | OTP login / sign up as a resident or a kaarigar |
-| `#/partner` | Kaarigar landing page, application status and own listing |
-| `#/partner/apply` | 5-step kaarigar application with document upload |
-| `#/team` | Verification team panel (PIN) — review, approve, reject |
-
-## Accounts and verification
-
-- **Residents** sign up with mobile OTP, their society and flat. Vouches and reports use the
-  flat from the account, so nobody can vouch "as" another flat.
-- **Kaarigar** sign up with OTP and apply in 5 steps: personal details (18+), work (trade,
-  societies, visit charge, days and hours, tools), documents (photo, Aadhaar front/back,
-  optional PAN, ITI/NSDC/Skill India certificate, wireman licence, police verification),
-  two resident references, and consent.
-- **Aadhaar**: the number is checked with its Verhoeff check digit and only the last 4
-  digits are kept. No bank details are collected — Kaarigar never handles payments.
-- **Team** reviews each application with a checklist (OTP, Aadhaar, photo match, both
-  references called; skill and police checks optional), then approves, asks for more info
-  or rejects with a note. Only approved kaarigar are listed.
-- **Residents can recommend** someone; that goes to the team, who invite them to apply.
-  When that kaarigar is approved, the recommending resident's flat becomes their first vouch.
-
-**Local demo mode** (no Supabase keys): OTPs are shown on screen, data stays in the browser
-and the team panel uses `VITE_TEAM_PIN`. **With Supabase** (above) all of this moves to the
-server. Still to do for a real launch: DigiLocker / Aadhaar e-KYC instead of card photos,
-and a way to confirm a resident really lives in the flat they signed up with.
-
-## Running locally
-
-Requires Node.js 18 or later.
-
-```bash
-npm install
-cp .env.example .env   # optional: Kimi key, Supabase keys
-npm run dev
-```
-
-### Kimi AI (optional)
-
-Off by default — problem matching uses the offline keyword matcher. To turn Kimi on, set
-`VITE_ENABLE_KIMI=true` plus `KIMI_API_KEY`, `KIMI_BASE_URL` and `KIMI_MODEL` in `.env`. The key is read only by the
-Vite server (`server/understand.js`, route `POST /api/understand`) and never reaches the
-browser. Without it — or if the call fails — problem matching falls back to an offline
-keyword matcher in `src/understand.js`, so the demo never breaks.
-
-### Shared backend (optional)
-
-By default vouches, added kaarigar and reports live in the browser's `localStorage`. To share
-them between neighbours, create a Supabase project, run `supabase/schema.sql` in its SQL
-editor, and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env`. The schema
-enforces one vouch and one report per flat per worker.
+references. A secretary can only confirm flats in their own society and change nothing else;
+job requests reveal the resident's number only after the kaarigar accepts; listing numbers
+can be logged by anyone but read only by that kaarigar and the team.
 
 ## Built with
 

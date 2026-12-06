@@ -17,6 +17,7 @@ const KEYS = {
   session: 'kaarigar-session',
   applications: 'kaarigar-applications',
   draft: 'kaarigar-apply-draft',
+  requests: 'kaarigar-requests',
 }
 
 export const TEAM_PIN = import.meta.env.VITE_TEAM_PIN || '2026'
@@ -50,13 +51,15 @@ function sessionStorageGet(key) {
 // ---------- tiny store with React subscription ----------
 
 let state = backend
-  ? { accounts: [], session: null, applications: [], team: false, publicListings: [], ready: false }
+  ? { accounts: [], session: null, applications: [], team: false, publicListings: [], residents: [], requests: [], ready: false }
   : {
       accounts: read(KEYS.accounts, []),
       session: read(KEYS.session, null), // { accountId }
       applications: read(KEYS.applications, []),
       team: sessionStorageGet('kaarigar-team') === '1',
       publicListings: [],
+      residents: [],
+      requests: read(KEYS.requests, []),
       ready: true,
     }
 const listeners = new Set()
@@ -67,6 +70,7 @@ function set(patch) {
     if ('accounts' in patch) write(KEYS.accounts, state.accounts)
     if ('session' in patch) write(KEYS.session, state.session)
     if ('applications' in patch) write(KEYS.applications, state.applications)
+    if ('requests' in patch) write(KEYS.requests, state.requests)
   }
   listeners.forEach((fn) => fn())
 }
@@ -139,6 +143,8 @@ const profileFromRow = (r) => ({
   name: r.name,
   societyId: r.society_id,
   flat: r.flat,
+  flatStatus: r.flat_status ?? 'pending',
+  isSecretary: Boolean(r.is_secretary),
   createdAt: Date.parse(r.created_at),
 })
 
@@ -167,13 +173,19 @@ const listingFromRow = (r) => ({
   data: {
     fullName: r.name,
     trade: r.trade,
+    extraTrades: r.extra_trades ?? [],
     societies: r.societies ?? [],
     experience: r.experience,
     about: r.about,
     visitCharge: r.visit_charge,
   },
   docs: { photo: r.photo },
-  live: { availableToday: r.available_today, visitCharge: r.visit_charge },
+  live: {
+    availableToday: r.available_today,
+    visitCharge: r.visit_charge,
+    rates: r.rates ?? [],
+    photos: r.photos ?? [],
+  },
   updatedAt: Date.parse(r.updated_at),
 })
 
@@ -220,7 +232,7 @@ async function hydrate(authUser) {
     session: profile ? { accountId: profile.id } : null,
     team: Boolean(team),
   })
-  await loadApplications()
+  await Promise.all([loadApplications(), loadRequests()])
   return profile ? profileFromRow(profile) : null
 }
 
@@ -232,7 +244,7 @@ if (backend) {
   })
   supabase.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') {
-      set({ accounts: [], session: null, applications: [], team: false })
+      set({ accounts: [], session: null, applications: [], team: false, requests: [], residents: [] })
     }
   })
 }
@@ -305,10 +317,70 @@ export async function createAccount({ role, phone, name, societyId, flat }) {
     name: name.trim(),
     societyId: societyId ?? null,
     flat: flat ? flat.trim().toUpperCase() : null,
+    flatStatus: 'pending',
+    isSecretary: false,
     createdAt: Date.now(),
   }
   set({ accounts: [...state.accounts, account], session: { accountId: account.id } })
   return { ok: true, account }
+}
+
+// ---------- residents, flat verification, secretaries ----------
+
+// Residents the current user may see: the team sees everyone, a secretary
+// sees their own society. (Supabase enforces this; local demo filters.)
+export function residentsList(s = state) {
+  const list = backend ? s.residents : s.accounts.filter((a) => a.role === 'resident')
+  return [...list].sort(
+    (a, b) =>
+      (a.flatStatus === 'pending' ? 0 : 1) - (b.flatStatus === 'pending' ? 0 : 1) ||
+      String(a.flat).localeCompare(String(b.flat), 'en', { numeric: true }),
+  )
+}
+
+export async function loadResidents() {
+  if (!backend) return
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('role', 'resident')
+    .order('flat')
+  if (error) {
+    console.warn('[accounts] residents:', error.message)
+    return
+  }
+  set({ residents: data.map(profileFromRow) })
+}
+
+function patchAccount(id, patch) {
+  const apply = (list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a))
+  set({ accounts: apply(state.accounts), residents: apply(state.residents) })
+}
+
+// Secretary (or team) confirms whether a resident lives in their flat.
+export async function setFlatStatus(accountId, flatStatus) {
+  const me = currentUser()
+  patchAccount(accountId, { flatStatus, verifiedBy: me?.id ?? 'team', verifiedAt: Date.now() })
+  if (!backend) return { ok: true }
+  const { error } = await supabase.from('profiles').update({ flat_status: flatStatus }).eq('id', accountId)
+  if (error) {
+    await loadResidents()
+    return { ok: false, error: friendly(error) }
+  }
+  return { ok: true }
+}
+
+// Team makes a resident the secretary of their society.
+export async function setSecretary(accountId, isSecretary) {
+  patchAccount(accountId, { isSecretary, ...(isSecretary ? { flatStatus: 'verified' } : {}) })
+  if (!backend) return { ok: true }
+  const row = isSecretary ? { is_secretary: true, flat_status: 'verified' } : { is_secretary: false }
+  const { error } = await supabase.from('profiles').update(row).eq('id', accountId)
+  if (error) {
+    await loadResidents()
+    return { ok: false, error: friendly(error) }
+  }
+  return { ok: true }
 }
 
 export async function logout() {
@@ -532,6 +604,7 @@ export function listingsFromApplications(s = state) {
       applicationId: a.id,
       name: a.data.fullName,
       categoryId: a.data.trade,
+      extraCategoryIds: (a.data.extraTrades ?? []).filter((x) => x !== a.data.trade).slice(0, 2),
       societyId,
       phone: a.phone,
       vouchCount: 0,
@@ -543,7 +616,113 @@ export function listingsFromApplications(s = state) {
       availableToday: a.live?.availableToday ?? true,
       verified: true,
       photoId: a.docs.photo ?? null,
+      rates: a.live?.rates ?? a.data.rates ?? [],
+      photos: a.live?.photos ?? [],
       reviews: [],
     })),
   )
+}
+
+// ---------- job requests (resident -> approved kaarigar) ----------
+
+const requestFromRow = (r) => ({
+  id: r.id,
+  workerId: r.worker_id,
+  applicationId: r.application_id,
+  kaarigarId: r.kaarigar_id,
+  residentId: r.resident_id,
+  residentName: r.resident_name,
+  flat: r.flat,
+  societyId: r.society_id,
+  contactPhone: r.contact_phone,
+  problem: r.problem,
+  when: r.when_needed,
+  slot: r.slot,
+  photo: r.photo,
+  status: r.status,
+  createdAt: Date.parse(r.created_at),
+  updatedAt: Date.parse(r.updated_at),
+})
+
+export async function loadRequests() {
+  if (!backend) return
+  const { data, error } = await supabase
+    .from('job_requests')
+    .select('*')
+    .order('created_at', { ascending: false })
+  if (error) {
+    console.warn('[accounts] requests:', error.message)
+    return
+  }
+  set({ requests: data.map(requestFromRow) })
+}
+
+// Resident -> kaarigar. Only listings that came through an application
+// (they have an account to receive it). Resolves { ok, error }.
+export async function sendRequest(resident, worker, { problem, when, slot, photo }) {
+  if (!worker.applicationId) return { ok: false, error: 'reqOnlyApp' }
+  if (backend) {
+    // resident details, kaarigar and status are filled in by the database.
+    const { data, error } = await supabase
+      .from('job_requests')
+      .insert({
+        worker_id: worker.id,
+        application_id: worker.applicationId,
+        problem,
+        when_needed: when,
+        slot,
+        photo: photo ?? null,
+      })
+      .select()
+      .single()
+    if (error) return { ok: false, error: friendly(error) }
+    set({ requests: [requestFromRow(data), ...state.requests] })
+    return { ok: true }
+  }
+  const app = state.applications.find((a) => a.id === worker.applicationId)
+  const now = Date.now()
+  const request = {
+    id: 'req-' + now.toString(36),
+    workerId: worker.id,
+    applicationId: worker.applicationId,
+    kaarigarId: app?.accountId ?? null,
+    residentId: resident.id,
+    residentName: resident.name,
+    flat: resident.flat,
+    societyId: resident.societyId,
+    contactPhone: null, // shared only once the kaarigar accepts
+    problem,
+    when,
+    slot,
+    photo: photo ?? null,
+    status: 'sent',
+    createdAt: now,
+    updatedAt: now,
+  }
+  set({ requests: [request, ...state.requests] })
+  return { ok: true }
+}
+
+// Kaarigar: accepted | declined | done. Resident: cancelled.
+export async function updateRequest(id, status) {
+  const before = state.requests
+  const target = before.find((r) => r.id === id)
+  if (!target) return { ok: false }
+  let contactPhone = target.contactPhone
+  if (!backend && status === 'accepted') {
+    contactPhone = state.accounts.find((a) => a.id === target.residentId)?.phone ?? null
+  }
+  set({
+    requests: before.map((r) =>
+      r.id === id ? { ...r, status, contactPhone, updatedAt: Date.now() } : r,
+    ),
+  })
+  if (!backend) return { ok: true }
+  const { error } = await supabase.from('job_requests').update({ status }).eq('id', id)
+  if (error) {
+    set({ requests: before })
+    return { ok: false, error: friendly(error) }
+  }
+  await loadRequests() // picks up the phone number shared on accept
+  return { ok: true }
 }

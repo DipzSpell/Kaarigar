@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { categories } from '../data.js'
+import { categories, doesTrade } from '../data.js'
 import { categoryLabel, strings } from '../strings.js'
 import { shareText, whatsappShareUrl } from '../share.js'
 import WorkerCard from '../components/WorkerCard.jsx'
@@ -21,6 +21,7 @@ export default function CategoryScreen({
   const t = strings[lang]
   const category = categories.find((c) => c.id === categoryId) ?? categories[0]
   const [sort, setSort] = useState('top')
+  const [freeOnly, setFreeOnly] = useState(false)
   const [entering, setEntering] = useState(true)
 
   useEffect(() => {
@@ -28,8 +29,9 @@ export default function CategoryScreen({
     return () => clearTimeout(timer)
   }, [])
 
-  const list = workers
-    .filter((w) => w.categoryId === category.id && w.societyId === society.id)
+  const all = workers.filter((w) => doesTrade(w, category.id) && w.societyId === society.id)
+  const list = all
+    .filter((w) => !freeOnly || w.availableToday)
     .sort((a, b) =>
       sort === 'recent'
         ? a.lastCalledDays - b.lastCalledDays || b.vouchCount - a.vouchCount
@@ -60,8 +62,8 @@ export default function CategoryScreen({
       />
 
       <div className="mx-auto max-w-6xl px-4 pb-10 md:px-8">
-        {list.length > 1 && (
-          <div className="mt-4 flex gap-2" role="group">
+        {all.length > 1 && (
+          <div className="mt-4 flex flex-wrap gap-2" role="group">
             {SORTS.map((id) => (
               <button
                 key={id}
@@ -77,10 +79,24 @@ export default function CategoryScreen({
                 {id === 'top' ? t.sortTop : t.sortRecent}
               </button>
             ))}
+            <button
+              type="button"
+              aria-pressed={freeOnly}
+              onClick={() => setFreeOnly((v) => !v)}
+              className={`press h-9 rounded-full border px-4 text-[13px] font-semibold ${
+                freeOnly ? 'border-verified bg-verified/15 text-verified' : 'border-line bg-card text-inksoft hover:text-ink'
+              }`}
+            >
+              🟢 {t.onlyFreeToday}
+            </button>
           </div>
         )}
 
-        {list.length === 0 ? (
+        {all.length > 0 && list.length === 0 && (
+          <p className="mt-4 rounded-2xl border border-amber/50 bg-ambertint/60 p-4 text-[14px] text-amberdeep">{t.nowNone}</p>
+        )}
+
+        {all.length === 0 ? (
           <div className="mx-auto mt-10 max-w-md rounded-2xl border border-dashed border-line bg-card p-8 text-center">
             <p className="text-[44px]" aria-hidden="true">{category.icon}</p>
             <p className="mt-2 text-[17px] font-semibold text-ink">{t.empty}</p>

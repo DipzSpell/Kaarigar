@@ -1,9 +1,9 @@
-import { categories } from '../data.js'
-import { categoryLabel, strings } from '../strings.js'
+import { categories, doesTrade } from '../data.js'
+import { categoryLabel, strings, timeAgo } from '../strings.js'
 import { shareText, whatsappShareUrl } from '../share.js'
 import WorkerCard from '../components/WorkerCard.jsx'
 import { LocationButton, UserButton } from '../components/Nav.jsx'
-import { Icon, Link, SectionTitle } from '../components/ui.jsx'
+import { Avatar, Icon, Link, SectionTitle } from '../components/ui.jsx'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 
 function HowItWorks({ t, dark = false }) {
@@ -21,6 +21,107 @@ function HowItWorks({ t, dark = false }) {
   )
 }
 
+const MEDALS = ['🥇', '🥈', '🥉', '4', '5']
+
+function Leaderboard({ t, lang, workers }) {
+  const ranked = [...workers]
+    .sort((a, b) => (b.monthVouches ?? 0) - (a.monthVouches ?? 0) || b.vouchCount - a.vouchCount)
+    .slice(0, 5)
+  if (ranked.length < 3) return null
+  return (
+    <section className="mt-9" aria-labelledby="leaderboard">
+      <SectionTitle>
+        <span id="leaderboard">{t.leaderTitle}</span>
+      </SectionTitle>
+      <ol className="overflow-hidden rounded-2xl border border-line bg-card shadow-card md:grid md:grid-cols-5 md:divide-x md:divide-line">
+        {ranked.map((w, i) => {
+          const category = categories.find((c) => c.id === w.categoryId)
+          return (
+            <li key={w.id} className="border-b border-line last:border-0 md:border-0">
+              <Link to={`/w/${w.id}`} className="flex items-center gap-3 p-3.5 hover:bg-paper md:flex-col md:text-center">
+                <span className={`w-7 shrink-0 text-center font-semibold ${i < 3 ? 'text-[22px]' : 'text-[15px] text-inksoft'}`} aria-hidden="true">
+                  {MEDALS[i]}
+                </span>
+                <Avatar name={w.name} size={40} photoId={w.photoId} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold text-ink">{w.name}</span>
+                  <span className="block truncate text-[12px] text-inksoft">
+                    {category?.icon} {category && categoryLabel(category, lang)}
+                  </span>
+                </span>
+                <span className="shrink-0 text-right md:text-center">
+                  {w.monthVouches > 0 && (
+                    <span className="block text-[13px] font-semibold text-verified">
+                      {t.leaderThisMonth.replace('{n}', w.monthVouches)}
+                    </span>
+                  )}
+                  <span className="block text-[12px] text-inksoft">{t.leaderTotal.replace('{n}', w.vouchCount)}</span>
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+function FollowUpCard({ t, lang, followUp, onGood, onBad, onDismiss }) {
+  const { worker, at } = followUp
+  const minutes = Math.round((Date.now() - at) / 60000)
+  const ago =
+    minutes < 60
+      ? lang === 'en'
+        ? `${minutes} min ago`
+        : lang === 'hindi'
+          ? `${minutes} मिनट पहले`
+          : lang === 'marathi'
+            ? `${minutes} मिनिटांपूर्वी`
+            : `${minutes} minute pehle`
+      : timeAgo(Math.floor(minutes / 1440), lang)
+  return (
+    <section
+      className="mt-4 rounded-3xl border-2 border-amber bg-card p-4 shadow-lift md:mt-8 md:flex md:items-center md:gap-6 md:p-5"
+      aria-labelledby="followup-title"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3.5">
+        <Avatar name={worker.name} size={52} photoId={worker.photoId} />
+        <div className="min-w-0">
+          <h2 id="followup-title" className="text-[17px] font-semibold text-ink">
+            {t.followTitle}
+          </h2>
+          <p className="text-[14px] text-inksoft">
+            {t.followBody.replace('{name}', worker.name).replace('{ago}', ago)}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3.5 grid grid-cols-2 gap-2 md:mt-0 md:flex md:shrink-0">
+        <button
+          type="button"
+          onClick={() => onGood(worker)}
+          className="press app-on-amber col-span-2 h-11 rounded-xl bg-amber px-4 text-[14px] font-semibold text-ink md:col-span-1"
+        >
+          {t.followGood}
+        </button>
+        <button
+          type="button"
+          onClick={() => onBad(worker)}
+          className="press h-11 rounded-xl border border-line bg-card px-4 text-[14px] font-semibold text-ink hover:bg-paper"
+        >
+          {t.followBad}
+        </button>
+        <button
+          type="button"
+          onClick={() => onDismiss(worker)}
+          className="press h-11 rounded-xl px-4 text-[14px] text-inksoft hover:text-ink"
+        >
+          {t.followLater}
+        </button>
+      </div>
+    </section>
+  )
+}
+
 export default function HomeScreen({
   lang,
   theme,
@@ -30,6 +131,10 @@ export default function HomeScreen({
   favourites,
   topIds,
   user,
+  followUp,
+  onFollowGood,
+  onFollowBad,
+  onFollowDismiss,
   onSocietyClick,
   onFavouriteToggle,
   onWhatsAppClick,
@@ -70,6 +175,18 @@ export default function HomeScreen({
       </div>
 
       <div className="mx-auto max-w-6xl px-4 pb-10 md:px-8">
+        {/* "How was the work?" after a call */}
+        {followUp && (
+          <FollowUpCard
+            t={t}
+            lang={lang}
+            followUp={followUp}
+            onGood={onFollowGood}
+            onBad={onFollowBad}
+            onDismiss={onFollowDismiss}
+          />
+        )}
+
         {/* Hero */}
         <section className="hero mt-4 overflow-hidden rounded-3xl p-5 md:mt-8 md:grid md:grid-cols-[1.3fr_1fr] md:gap-10 md:p-10">
           <div>
@@ -88,6 +205,12 @@ export default function HomeScreen({
                 className="press hero-cta inline-flex h-12 items-center gap-2 rounded-xl px-5 text-[15px] font-semibold shadow-card"
               >
                 <Icon.Search className="h-5 w-5" /> {t.heroCta}
+              </Link>
+              <Link
+                to="/now"
+                className="press inline-flex h-12 items-center gap-2 rounded-xl border-2 border-danger/60 bg-card px-5 text-[15px] font-semibold text-danger shadow-card"
+              >
+                {t.nowBtn}
               </Link>
               <span className="hero-muted text-[13px]">
                 <b className="hero-strong">{here.length}</b> {t.kaarigarIn} ·{' '}
@@ -110,7 +233,7 @@ export default function HomeScreen({
           </SectionTitle>
           <div className="grid grid-cols-4 gap-x-2 gap-y-4 md:grid-cols-7 md:gap-4">
             {categories.map((category, index) => {
-              const count = here.filter((w) => w.categoryId === category.id).length
+              const count = here.filter((w) => doesTrade(w, category.id)).length
               return (
                 <Link
                   key={category.id}
@@ -165,6 +288,9 @@ export default function HomeScreen({
             </div>
           </section>
         )}
+
+        {/* Leaderboard: most new vouches in the last 30 days */}
+        <Leaderboard t={t} lang={lang} workers={here} />
 
         {/* Most trusted here */}
         {top.length > 0 && (

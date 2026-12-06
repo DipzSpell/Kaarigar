@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import VouchModal from './components/VouchModal.jsx'
 import AddWorkerModal from './components/AddWorkerModal.jsx'
 import ReportModal from './components/ReportModal.jsx'
@@ -13,15 +13,21 @@ import LoginScreen from './screens/LoginScreen.jsx'
 import PartnerScreen from './screens/PartnerScreen.jsx'
 import ApplyScreen from './screens/ApplyScreen.jsx'
 import TeamScreen from './screens/TeamScreen.jsx'
-import { strings } from './strings.js'
+import SocietyScreen from './screens/SocietyScreen.jsx'
+import NowScreen from './screens/NowScreen.jsx'
+import RequestModal from './components/RequestModal.jsx'
+import { LANG_CODES, categoryLabel, strings } from './strings.js'
 import { categories, societies, workers as baseWorkers } from './data.js'
 import { navigate, useRoute } from './router.js'
 import { backend } from './supabase.js'
+import { track } from './events.js'
 import {
   currentUser,
   listingsFromApplications,
   logout,
   referralsFor,
+  residentsList,
+  sendRequest,
   submitReferral,
   updateApplication,
   useAccountStore,
@@ -38,6 +44,8 @@ const LANG_KEY = 'kaarigar-lang'
 const THEME_KEY = 'kaarigar-theme'
 const SOCIETY_KEY = 'kaarigar-society'
 const DAY = 24 * 60 * 60 * 1000
+// Ask "how was the work?" this long after a Call / WhatsApp tap.
+const FOLLOWUP_AFTER = (Number(import.meta.env.VITE_FOLLOWUP_MINUTES) || 10) * 60 * 1000
 
 function readPref(key, allowed, fallback) {
   try {
@@ -71,7 +79,7 @@ function daysSince(at) {
 
 // Seed workers + neighbour-added workers, with every vouch, review and
 // report folded in.
-function buildWorkers({ vouches, added, reports }, listings = []) {
+function buildWorkers({ vouches, added, reports }, listings = [], isVerified = () => false) {
   return [...baseWorkers, ...added, ...listings].map((worker) => {
     const mine = vouches
       .filter((v) => v.workerId === worker.id)
@@ -82,6 +90,9 @@ function buildWorkers({ vouches, added, reports }, listings = []) {
 
     return {
       ...worker,
+      // Flats whose resident the society secretary has confirmed.
+      verifiedFlats: mine.filter((v) => isVerified(v)).map((v) => v.flat),
+      monthVouches: mine.filter((v) => Date.now() - v.at < 30 * DAY).length,
       vouchCount: worker.vouchCount + mine.length,
       vouchedBy: [...mine.map((v) => v.flat), ...worker.vouchedBy],
       lastCalledDays: mine.length
@@ -118,7 +129,7 @@ export default function App() {
     readPref(SOCIETY_KEY, societies.map((s) => s.id), societies[0].id),
   )
   const [lang, setLang] = useState(() =>
-    readPref(LANG_KEY, ['en', 'hinglish', 'hindi'], 'hinglish'),
+    readPref(LANG_KEY, ['en', 'hinglish', 'hindi', 'marathi'], 'hinglish'),
   )
   // Saved choice wins; otherwise follow the phone/computer's own setting.
   const [theme, setTheme] = useState(
@@ -127,6 +138,7 @@ export default function App() {
   const [data, setData] = useState(loadLocal)
   const [vouchWorker, setVouchWorker] = useState(null)
   const [reportWorker, setReportWorker] = useState(null)
+  const [requestWorker, setRequestWorker] = useState(null)
   const [addOpen, setAddOpen] = useState(false)
   const [societyOpen, setSocietyOpen] = useState(false)
   const [flashWorkerId, setFlashWorkerId] = useState(null)
@@ -134,10 +146,15 @@ export default function App() {
   const t = strings[lang]
 
   const listings = listingsFromApplications(store)
-  const workers = buildWorkers(data, listings)
+  const verifiedAccounts = new Set(
+    residentsList(store).filter((a) => a.flatStatus === 'verified').map((a) => a.id),
+  )
+  const workers = buildWorkers(data, listings, (v) => v.verified ?? verifiedAccounts.has(v.accountId))
   const topIds = topPickIds(workers)
   const society = societies.find((s) => s.id === societyId) ?? societies[0]
   const routeWorker = route.name === 'worker' ? workers.find((w) => w.id === route.id) : null
+  const workersRef = useRef(workers)
+  workersRef.current = workers
 
   // Shared data from Supabase, when configured, replaces the local copy.
   useEffect(() => {
@@ -176,7 +193,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    document.documentElement.lang = lang === 'hindi' ? 'hi' : 'en'
+    document.documentElement.lang = LANG_CODES[lang]?.html ?? 'en'
   }, [lang])
 
   // A profile opened from another society's link switches you to it.
@@ -192,10 +209,35 @@ export default function App() {
       route.name === 'worker' && routeWorker
         ? routeWorker.name
         : route.name === 'category' && category
-          ? lang === 'hindi' ? category.hindi : category.name
+          ? categoryLabel(category, lang)
           : null
     document.title = name ? `${name} · Kaarigar` : `Kaarigar — ${t.tagline}`
   }, [route.name, route.id, routeWorker, lang, t.tagline])
+
+  // Remember every Call / WhatsApp tap (links carry data-worker-id), so we
+  // can later ask how the work went.
+  useEffect(() => {
+    function handle(event) {
+      const link = event.target.closest?.('a[data-worker-id]')
+      if (!link) return
+      const id = link.getAttribute('data-worker-id')
+      const worker = workersRef.current.find((w) => w.id === id)
+      track(worker, link.getAttribute('href')?.startsWith('tel:') ? 'call' : 'whatsapp')
+      setData((current) => {
+        const contacts = { ...current.contacts, [id]: Date.now() }
+        saveLocal('contacts', contacts)
+        return { ...current, contacts }
+      })
+    }
+    document.addEventListener('click', handle, true)
+    return () => document.removeEventListener('click', handle, true)
+  }, [])
+
+  // Count a profile view (app-listed kaarigar only; once an hour per device).
+  const routeWorkerId = routeWorker?.id
+  useEffect(() => {
+    if (routeWorkerId) track(workersRef.current.find((w) => w.id === routeWorkerId), 'view')
+  }, [routeWorkerId])
 
   // New page, start at the top.
   useEffect(() => {
@@ -242,6 +284,33 @@ export default function App() {
     showToast(has ? t.unsave : `♥ ${t.myKaarigar}`)
   }
 
+  function forgetContact(workerId) {
+    setData((current) => {
+      if (!(workerId in current.contacts)) return current
+      const contacts = { ...current.contacts }
+      delete contacts[workerId]
+      saveLocal('contacts', contacts)
+      return { ...current, contacts }
+    })
+  }
+
+  // The most recent contact old enough to ask about, that this flat hasn't
+  // already vouched for.
+  const followUp = (() => {
+    const now = Date.now()
+    const candidates = Object.entries(data.contacts ?? {})
+      .filter(([, at]) => now - at >= FOLLOWUP_AFTER && now - at < 7 * DAY)
+      .sort((a, b) => b[1] - a[1])
+    for (const [id, at] of candidates) {
+      const worker = workers.find((w) => w.id === id)
+      if (!worker) continue
+      const flat = resident?.flat
+      if (flat && worker.vouchedBy.some((f) => normalizeFlat(f) === normalizeFlat(flat))) continue
+      return { worker, at }
+    }
+    return null
+  })()
+
   // Vouching, reporting and recommending need a resident account, so the
   // flat number comes from a verified login instead of free text.
   function requireResident(message) {
@@ -257,6 +326,18 @@ export default function App() {
 
   function openReport(worker) {
     if (requireResident(t.loginToReport)) setReportWorker(worker)
+  }
+
+  function openRequest(worker) {
+    if (requireResident(t.loginToVouch)) setRequestWorker(worker)
+  }
+
+  async function handleSendRequest(worker, details) {
+    const result = await sendRequest(resident, worker, details)
+    if (!result.ok) return result
+    setRequestWorker(null)
+    showToast(t.reqSent)
+    return result
   }
 
   function openRecommend() {
@@ -296,11 +377,13 @@ export default function App() {
     }
     const vouch = {
       workerId: worker.id,
+      accountId: resident?.id,
       flat: flat.toUpperCase(),
       review: review.slice(0, 120),
       at: Date.now(),
     }
     update('vouches', [...data.vouches, vouch])
+    forgetContact(worker.id)
     setVouchWorker(null)
     setFlashWorkerId(worker.id)
     showToast(t.vouchDone)
@@ -389,6 +472,7 @@ export default function App() {
           onFavouriteToggle={toggleFavourite}
           onVouchClick={openVouch}
           onReportClick={openReport}
+          onRequestClick={openRequest}
           onWhatsAppClick={common.onWhatsAppClick}
         />
       )
@@ -409,6 +493,9 @@ export default function App() {
           society={society}
           workers={workers}
           user={user}
+          requests={store.requests.filter((r) => r.residentId === user?.id)}
+          onVouch={openVouch}
+          onToast={showToast}
           onLogout={() => {
             logout()
             showToast(t.logout)
@@ -435,12 +522,20 @@ export default function App() {
           user={user}
           applications={store.applications}
           listings={listings}
+          workers={workers}
+          requests={store.requests.filter((r) => r.kaarigarId === user?.id)}
           onToast={showToast}
         />
       )
       break
     case 'apply':
       screen = <ApplyScreen lang={lang} user={user} ready={store.ready} />
+      break
+    case 'now':
+      screen = <NowScreen {...common} />
+      break
+    case 'society':
+      screen = <SocietyScreen lang={lang} user={user} store={store} onToast={showToast} />
       break
     case 'team':
     case 'teamApp':
@@ -461,6 +556,13 @@ export default function App() {
           theme={theme}
           onThemeToggle={handleThemeToggle}
           user={user}
+          followUp={followUp}
+          onFollowGood={(worker) => openVouch(worker)}
+          onFollowBad={(worker) => {
+            forgetContact(worker.id)
+            openReport(worker)
+          }}
+          onFollowDismiss={(worker) => forgetContact(worker.id)}
           onSocietyClick={() => setSocietyOpen(true)}
         />
       )
@@ -501,6 +603,13 @@ export default function App() {
         fixedFlat={resident?.flat}
         onClose={() => setVouchWorker(null)}
         onConfirm={handleVouchConfirm}
+      />
+
+      <RequestModal
+        worker={requestWorker}
+        lang={lang}
+        onClose={() => setRequestWorker(null)}
+        onSend={handleSendRequest}
       />
 
       <ReportModal

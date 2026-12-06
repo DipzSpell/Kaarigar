@@ -18,6 +18,7 @@ import {
 import { navigate } from '../router.js'
 import { Field, inputClass } from '../components/BottomSheet.jsx'
 import FileField from '../components/FileField.jsx'
+import { RateCardEditor, cleanRates, ratesError } from '../components/RateCard.jsx'
 import { Icon, ScreenHeader } from '../components/ui.jsx'
 
 const LANGUAGES = ['Hindi', 'Marathi', 'English', 'Gujarati', 'Urdu', 'Bhojpuri', 'Tamil', 'Telugu']
@@ -40,6 +41,8 @@ const EMPTY = {
   to: '19:00',
   ownTools: true,
   about: '',
+  rates: [],
+  extraTrades: [],
   aadhaarLast4: '',
   pan: '',
   refs: [
@@ -159,6 +162,7 @@ export default function ApplyScreen({ lang, user, ready = true, onSubmitted }) {
       const charge = Number(data.visitCharge)
       if (data.visitCharge === '' || !(charge >= 0 && charge <= 5000)) e.visitCharge = t.visitChargeError
       if (data.days.length === 0) e.days = t.workDaysError
+      if (ratesError(data.rates)) e.rates = t.rateError
     }
     if (s === 2) {
       if (!docs.photo) e.photo = t.fileRequired
@@ -234,6 +238,8 @@ export default function ApplyScreen({ lang, user, ready = true, onSubmitted }) {
       experience: Number(data.experience) || 0,
       visitCharge: Number(data.visitCharge) || 0,
       pan: data.pan.toUpperCase(),
+      rates: cleanRates(data.rates),
+      extraTrades: (data.extraTrades ?? []).filter((x) => x !== data.trade).slice(0, 2),
       refs: data.refs
         .filter((r) => !isBlankRef(r))
         .map((r) => ({ name: r.name.trim(), phone: cleanMobile(r.phone), flat: r.flat.trim().toUpperCase() })),
@@ -375,6 +381,31 @@ export default function ApplyScreen({ lang, user, ready = true, onSubmitted }) {
                 {errors.trade && <p className="mt-1.5 text-[13px] text-danger" role="alert">{errors.trade}</p>}
               </fieldset>
 
+              {data.trade && (
+                <fieldset className="mt-4">
+                  <legend className="mb-2 text-[13px] text-inksoft">{t.extraTrades}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {categories
+                      .filter((c) => c.id !== data.trade)
+                      .map((c) => {
+                        const extras = (data.extraTrades ?? []).filter((x) => x !== data.trade)
+                        const on = extras.includes(c.id)
+                        return (
+                          <Chip
+                            key={c.id}
+                            active={on}
+                            onClick={() =>
+                              set('extraTrades', on ? extras.filter((x) => x !== c.id) : [...extras, c.id].slice(-2))
+                            }
+                          >
+                            {c.icon} {categoryLabel(c, lang)}
+                          </Chip>
+                        )
+                      })}
+                  </div>
+                </fieldset>
+              )}
+
               <div className="grid gap-x-3 md:grid-cols-2">
                 <Field id="ap-exp" label={t.experienceYears}>
                   <input id="ap-exp" type="number" inputMode="numeric" min="0" max="60" value={data.experience} onChange={(e) => set('experience', e.target.value)} className={inputClass} />
@@ -424,6 +455,8 @@ export default function ApplyScreen({ lang, user, ready = true, onSubmitted }) {
                 <input type="checkbox" checked={data.ownTools} onChange={(e) => set('ownTools', e.target.checked)} className="h-5 w-5 accent-[rgb(var(--amber))]" />
                 <span className="text-[14px] text-ink">🧰 {t.ownTools}</span>
               </label>
+
+              <RateCardEditor lang={lang} rates={data.rates ?? []} onChange={(rates) => set('rates', rates)} error={errors.rates} />
 
               <Field id="ap-about" label={t.aboutWork}>
                 <textarea id="ap-about" rows={3} maxLength={200} value={data.about} onChange={(e) => set('about', e.target.value)} placeholder={t.aboutWorkPlaceholder} className={`${inputClass} h-auto py-3`} />

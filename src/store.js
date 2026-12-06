@@ -11,6 +11,7 @@ const KEYS = {
   added: 'kaarigar-added-workers',
   reports: 'kaarigar-reports',
   favourites: 'kaarigar-favourites',
+  contacts: 'kaarigar-contacts',
   legacyVouches: 'kaarigar-vouches',
 }
 
@@ -60,6 +61,7 @@ export function loadLocal() {
   const added = read(KEYS.added, [])
   const reports = read(KEYS.reports, [])
   const favourites = read(KEYS.favourites, [])
+  const contacts = read(KEYS.contacts, {})
   return {
     vouches: vouches.filter((v) => isObj(v) && v.workerId && v.flat),
     added: Array.isArray(added)
@@ -71,6 +73,8 @@ export function loadLocal() {
     favourites: Array.isArray(favourites)
       ? favourites.filter((id) => typeof id === 'string')
       : [],
+    // workerId -> when this device last tapped Call / WhatsApp for them.
+    contacts: contacts && typeof contacts === 'object' && !Array.isArray(contacts) ? contacts : {},
   }
 }
 
@@ -85,7 +89,8 @@ export function saveLocal(key, value) {
 export async function loadRemote() {
   if (!backend) return null
   const [vouches, reports] = await Promise.all([
-    supabase.from('vouches').select('worker_id,flat_number,review,created_at').order('created_at'),
+    // public_vouches adds whether the society has confirmed that flat.
+    supabase.from('public_vouches').select('worker_id,flat_number,review,created_at,flat_verified').order('created_at'),
     supabase.from('reports').select('worker_id,flat_number,reason,created_at'),
   ])
   if (vouches.error || reports.error) {
@@ -97,6 +102,7 @@ export async function loadRemote() {
       workerId: v.worker_id,
       flat: v.flat_number,
       review: v.review || '',
+      verified: Boolean(v.flat_verified),
       at: Date.parse(v.created_at),
     })),
     reports: reports.data.map((r) => ({

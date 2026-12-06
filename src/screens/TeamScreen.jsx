@@ -7,6 +7,7 @@ import { backend } from '../supabase.js'
 import { inputClass } from '../components/BottomSheet.jsx'
 import { FilePreview } from '../components/FileField.jsx'
 import { Icon, Link, Pill, ScreenHeader } from '../components/ui.jsx'
+import { ResidentsPanel } from './SocietyScreen.jsx'
 
 const TONE = {
   submitted: 'amber',
@@ -114,6 +115,42 @@ function PinGate({ t }) {
           )}
         </p>
       </form>
+    </div>
+  )
+}
+
+function TeamHome({ t, lang, store, onToast }) {
+  const [tab, setTab] = useState('apps')
+  return (
+    <div className="mx-auto max-w-4xl px-4 pt-4 md:px-8">
+      <div className="flex gap-1 rounded-full border border-line bg-card p-1" role="tablist">
+        {[
+          ['apps', t.tabApplications],
+          ['residents', t.tabResidents],
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`press h-10 flex-1 rounded-full text-[14px] font-semibold ${
+              tab === id ? 'app-on-amber bg-amber text-ink' : 'text-inksoft'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'apps' ? (
+        <div className="-mx-4 md:-mx-8">
+          <AppList t={t} lang={lang} applications={store.applications} />
+        </div>
+      ) : (
+        <div className="pb-12 pt-4">
+          <ResidentsPanel t={t} store={store} team onToast={onToast} />
+        </div>
+      )}
     </div>
   )
 }
@@ -300,6 +337,16 @@ function AppDetail({ t, lang, app, onApprove, onToast }) {
             <Section title={t.workDetails}>
               <dl>
                 <Row label={t.trade} value={c && `${c.icon} ${categoryLabel(c, lang)}`} />
+                {d.extraTrades?.length > 0 && (
+                  <Row
+                    label={t.alsoDoes}
+                    value={d.extraTrades
+                      .map((id) => categories.find((x) => x.id === id))
+                      .filter(Boolean)
+                      .map((x) => `${x.icon} ${categoryLabel(x, lang)}`)
+                      .join(', ')}
+                  />
+                )}
                 <Row label={t.experienceYears} value={String(d.experience)} />
                 <Row label={t.visitChargeLabel} value={`₹${d.visitCharge}`} />
                 <Row label={t.serviceSocieties} value={d.societies.map((id) => societies.find((s) => s.id === id)?.name).join(', ')} />
@@ -455,7 +502,7 @@ export default function TeamScreen({ lang, store, appId, onApprove, onToast }) {
       ) : app ? (
         <AppDetail key={app.id} t={t} lang={lang} app={app} onApprove={onApprove} onToast={onToast} />
       ) : (
-        <AppList t={t} lang={lang} applications={store.applications} />
+        <TeamHome t={t} lang={lang} store={store} onToast={onToast} />
       )}
     </>
   )
