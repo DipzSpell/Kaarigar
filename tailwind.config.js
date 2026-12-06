@@ -14,12 +14,17 @@ export default {
         line: 'rgb(var(--line) / <alpha-value>)',
         whatsapp: 'rgb(var(--whatsapp) / <alpha-value>)',
         danger: 'rgb(var(--danger) / <alpha-value>)',
+        verified: 'rgb(var(--verified) / <alpha-value>)',
       },
       fontFamily: {
         sans: ['Mukta', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         card: '14px',
+      },
+      boxShadow: {
+        card: '0 1px 2px rgb(var(--shadow) / 0.06), 0 1px 3px rgb(var(--shadow) / 0.05)',
+        lift: '0 10px 30px -8px rgb(var(--shadow) / 0.22)',
       },
     },
   },

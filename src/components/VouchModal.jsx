@@ -10,10 +10,12 @@ export default function VouchModal({
 }) {
   const t = strings[lang]
   const [flat, setFlat] = useState('')
+  const [review, setReview] = useState('')
   const [error, setError] = useState(null)
 
   useEffect(() => {
     setFlat('')
+    setReview('')
     setError(null)
   }, [worker])
 
@@ -27,7 +29,7 @@ export default function VouchModal({
       return
     }
     // onConfirm returns an error key when the vouch is rejected.
-    const result = onConfirm(worker, trimmed)
+    const result = onConfirm(worker, trimmed, review.trim())
     if (result) setError(t[result])
   }
 
@@ -51,6 +53,18 @@ export default function VouchModal({
             }}
             placeholder={t.flatPlaceholder}
             aria-invalid={Boolean(error)}
+            className={inputClass}
+          />
+        </Field>
+
+        <Field id="review" label={t.reviewLabel}>
+          <input
+            id="review"
+            autoComplete="off"
+            maxLength={120}
+            value={review}
+            onChange={(event) => setReview(event.target.value)}
+            placeholder={t.reviewPlaceholder}
             className={inputClass}
           />
         </Field>

@@ -27,6 +27,13 @@ export const workers = [
     yearsActive: 9,
     lastCalledDays: 2,
     note: 'Split aur window dono karte hain',
+    visitCharge: 400,
+    availableToday: true,
+    verified: true,
+    reviews: [
+      { flat: 'B-108', text: 'Time pe aaye, 20 min me gas check kar diya', daysAgo: 3 },
+      { flat: 'A-101', text: 'Rate fixed bataya, baad me extra nahi maanga', daysAgo: 12 },
+    ],
   },
   {
     id: 'w2',
@@ -39,6 +46,12 @@ export const workers = [
     yearsActive: 6,
     lastCalledDays: 5,
     note: 'Gas filling aur servicing',
+    visitCharge: 350,
+    availableToday: false,
+    verified: true,
+    reviews: [
+      { flat: 'C-105', text: 'Servicing achhi ki, filter bhi saaf kiya', daysAgo: 6 },
+    ],
   },
   {
     id: 'w3',
@@ -51,6 +64,12 @@ export const workers = [
     yearsActive: 2,
     lastCalledDays: 21,
     note: 'Naya hai, rate thoda kam lete hain',
+    visitCharge: 250,
+    availableToday: true,
+    verified: false,
+    reviews: [
+      { flat: 'B-501', text: 'Naya hai par kaam saaf hai', daysAgo: 21 },
+    ],
   },
   {
     id: 'w4',
@@ -63,6 +82,13 @@ export const workers = [
     yearsActive: 12,
     lastCalledDays: 1,
     note: 'Leakage aur bathroom fitting',
+    visitCharge: 300,
+    availableToday: true,
+    verified: true,
+    reviews: [
+      { flat: 'A-202', text: 'Raat ko bhi aa gaye leakage ke liye', daysAgo: 1 },
+      { flat: 'C-301', text: 'Pipe badalne ka sahi rate liya', daysAgo: 15 },
+    ],
   },
   {
     id: 'w5',
@@ -75,6 +101,12 @@ export const workers = [
     yearsActive: 7,
     lastCalledDays: 7,
     note: 'Wiring, MCB, fan installation',
+    visitCharge: 300,
+    availableToday: false,
+    verified: true,
+    reviews: [
+      { flat: 'B-303', text: 'MCB wala issue turant samajh gaye', daysAgo: 8 },
+    ],
   },
   {
     id: 'w6',
@@ -87,6 +119,10 @@ export const workers = [
     yearsActive: 5,
     lastCalledDays: 14,
     note: 'LED panel aur display ka kaam',
+    visitCharge: 250,
+    availableToday: true,
+    verified: false,
+    reviews: [],
   },
   {
     id: 'w7',
@@ -99,6 +135,12 @@ export const workers = [
     yearsActive: 11,
     lastCalledDays: 4,
     note: 'Almirah, door repair, loft',
+    visitCharge: 500,
+    availableToday: true,
+    verified: true,
+    reviews: [
+      { flat: 'A-405', text: 'Almari ka kabja ek din me theek', daysAgo: 4 },
+    ],
   },
 
   // ---------- Shree Ganesh Apartment ----------
@@ -113,6 +155,12 @@ export const workers = [
     yearsActive: 10,
     lastCalledDays: 3,
     note: 'Pura building ka wiring kar chuke hain',
+    visitCharge: 350,
+    availableToday: true,
+    verified: true,
+    reviews: [
+      { flat: 'D-12', text: 'Inverter wiring bhi kar di', daysAgo: 3 },
+    ],
   },
   {
     id: 'w9',
@@ -125,6 +173,10 @@ export const workers = [
     yearsActive: 4,
     lastCalledDays: 7,
     note: 'Tanki cleaning bhi karte hain',
+    visitCharge: 300,
+    availableToday: false,
+    verified: false,
+    reviews: [],
   },
   {
     id: 'w10',
@@ -137,6 +189,12 @@ export const workers = [
     yearsActive: 8,
     lastCalledDays: 60,
     note: 'Ek room ek din me, team ke saath',
+    visitCharge: 2000,
+    availableToday: true,
+    verified: true,
+    reviews: [
+      { flat: 'B-7', text: 'Do kamre 3 din me paint, safai bhi ki', daysAgo: 60 },
+    ],
   },
   {
     id: 'w11',
@@ -149,6 +207,10 @@ export const workers = [
     yearsActive: 6,
     lastCalledDays: 30,
     note: 'Bathroom aur kitchen tiling',
+    visitCharge: 1500,
+    availableToday: false,
+    verified: false,
+    reviews: [],
   },
   {
     id: 'w12',
@@ -161,6 +223,12 @@ export const workers = [
     yearsActive: 5,
     lastCalledDays: 6,
     note: 'AMC bhi karte hain',
+    visitCharge: 400,
+    availableToday: true,
+    verified: true,
+    reviews: [
+      { flat: 'C-9', text: 'Gas filling ke pehle leak check kiya', daysAgo: 6 },
+    ],
   },
 
   // ---------- Ambe Nagar, Diva Gaon (village) ----------
@@ -175,6 +243,12 @@ export const workers = [
     yearsActive: 18,
     lastCalledDays: 1,
     note: 'Gaon me yahi ek hain, sab inhi ko bulate hain',
+    visitCharge: 200,
+    availableToday: true,
+    verified: true,
+    reviews: [
+      { flat: 'Ghar 14', text: 'Gaon me sabse bharosemand', daysAgo: 1 },
+    ],
   },
   {
     id: 'w14',
@@ -187,6 +261,10 @@ export const workers = [
     yearsActive: 9,
     lastCalledDays: 4,
     note: 'Borewell aur pump ka kaam bhi',
+    visitCharge: 250,
+    availableToday: true,
+    verified: false,
+    reviews: [],
   },
   {
     id: 'w15',
@@ -199,5 +277,9 @@ export const workers = [
     yearsActive: 7,
     lastCalledDays: 14,
     note: 'Lakdi ka darwaza aur khidki',
+    visitCharge: 450,
+    availableToday: false,
+    verified: true,
+    reviews: [],
   },
 ];

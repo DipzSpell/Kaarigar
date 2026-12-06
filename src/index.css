@@ -4,8 +4,6 @@
 
 :root {
   box-sizing: border-box;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 
   /* Theme colours as raw channels, so Tailwind can still apply opacity
      modifiers (e.g. text-amberdeep/75). */
@@ -14,13 +12,15 @@
   --ink: 34 40 77;
   --inksoft: 90 96 128;
   --amber: 232 163 61;
-  --amberdeep: 184 118 26;
+  --amberdeep: 150 90 10; /* 5:1+ on white and tint (WCAG AA) */
   --ambertint: 253 243 226;
   --line: 227 229 238;
-  --whatsapp: 37 211 102;
+  --whatsapp: 21 128 61; /* darker than brand green so white text passes AA */
+  --verified: 21 128 61;
   --amberflash: 251 227 188;
   --danger: 200 40 40;
   --backdrop: 34 40 77;
+  --shadow: 34 40 77;
 }
 
 :root[data-theme='dark'] {
@@ -32,78 +32,114 @@
   --amberdeep: 240 185 100;
   --ambertint: 58 46 26;
   --line: 46 51 87;
-  --whatsapp: 37 211 102;
+  --whatsapp: 21 128 61;
+  --verified: 74 222 128;
   --amberflash: 96 72 34;
   --danger: 255 128 128;
   --backdrop: 0 0 0;
+  --shadow: 0 0 0;
 }
 
 .sheet-backdrop {
   background-color: rgb(var(--backdrop) / 0.5);
 }
 
-/* Elements that must resist theming, by pinning the variables they read. */
-.pitch-panel {
-  --ink: 34 40 77;
-  --paper: 245 246 250;
-}
-
 .app-on-amber {
   --ink: 34 40 77;
 }
 
-.app-on-whatsapp {
-  --card: 255 255 255;
-}
-
 body {
-  @apply bg-paper text-ink font-sans;
+  @apply bg-paper text-ink font-sans antialiased;
   min-height: 100dvh;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Below 768px the app fills the screen exactly as it always has — full
-   width, no frame, no shadow. The two-column desktop layout turns on only
-   at 768px. */
-.app-shell {
-  min-height: 100dvh;
+/* Hero banner + About card. Light mode: warm cream/amber with dark text.
+   Dark mode: the navy brand gradient with light text. */
+:root {
+  --hero-bg:
+    radial-gradient(120% 140% at 100% 0%, rgba(232, 163, 61, 0.32) 0%, rgba(232, 163, 61, 0) 55%),
+    linear-gradient(135deg, #fff8ec 0%, #fde9cc 100%);
+  --hero-border: rgba(232, 163, 61, 0.35);
+  --hero-text: #22284d;
+  --hero-muted: #4f5578;
+  --hero-faint: #7a5a20;
+  --hero-accent: #965a0a;
+  --hero-chip-bg: rgba(255, 255, 255, 0.75);
+  --hero-chip-text: #965a0a;
+  --hero-panel: rgba(255, 255, 255, 0.6);
+  --hero-cta-bg: #22284d;
+  --hero-cta-text: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  --hero-bg:
+    radial-gradient(120% 140% at 100% 0%, rgba(232, 163, 61, 0.28) 0%, rgba(232, 163, 61, 0) 55%),
+    linear-gradient(135deg, #22284d 0%, #2f3770 100%);
+  --hero-border: rgba(255, 255, 255, 0.06);
+  --hero-text: #ffffff;
+  --hero-muted: #c9cee4;
+  --hero-faint: #a8aed0;
+  --hero-accent: #e8a33d;
+  --hero-chip-bg: rgba(255, 255, 255, 0.1);
+  --hero-chip-text: #fcd9a0;
+  --hero-panel: rgba(255, 255, 255, 0.07);
+  --hero-cta-bg: #e8a33d;
+  --hero-cta-text: #22284d;
+}
+
+.hero {
+  background: var(--hero-bg);
+  border: 1px solid var(--hero-border);
+  color: var(--hero-text);
+}
+
+.hero-muted {
+  color: var(--hero-muted);
+}
+
+.hero-faint {
+  color: var(--hero-faint);
+}
+
+.hero-accent {
+  color: var(--hero-accent);
+}
+
+.hero-strong {
+  color: var(--hero-text);
+}
+
+.hero-chip {
+  background: var(--hero-chip-bg);
+  color: var(--hero-chip-text);
+}
+
+.hero-panel {
+  background: var(--hero-panel);
+}
+
+.hero-cta {
+  background: var(--hero-cta-bg);
+  color: var(--hero-cta-text);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Toasts sit above the mobile tab bar, and near the bottom on desktop. */
+.toast-pos {
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 768px) {
-  body {
-    min-height: 100vh;
-  }
-
-  #root {
-    min-height: 100vh;
-  }
-
-  .app-shell {
-    display: grid;
-    grid-template-columns: 55% 45%;
-    min-height: 100vh;
-  }
-
-  /* The frame is the phone. `transform` makes it the containing block for
-     fixed children, so modals and toasts stay inside it. The inner
-     .app-scroll does the scrolling, so those overlays don't scroll away. */
-  .app-frame {
-    position: relative;
-    width: 400px;
-    height: min(820px, calc(100vh - 48px));
-    overflow: hidden;
-    /* clip, unlike hidden, can't be scrolled by focus() — so autofocusing
-       an input in a sheet can't shift the whole frame. */
-    overflow: clip;
-    transform: translateZ(0);
-    @apply border border-line bg-paper;
-    border-radius: 36px;
-    box-shadow: 0 24px 70px rgba(34, 40, 77, 0.14);
-  }
-
-  .app-scroll {
-    height: 100%;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+  .toast-pos {
+    bottom: 24px;
   }
 }
 
@@ -118,6 +154,24 @@ body {
 
 .animate-vouch-slide-up {
   animation: vouch-slide-up 200ms ease-out;
+}
+
+/* Desktop dialogs pop in place instead of sliding up from the bottom. */
+@keyframes dialog-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .animate-vouch-slide-up {
+    animation: dialog-pop 180ms ease-out;
+  }
 }
 
 @keyframes toast-fade {
@@ -189,6 +243,20 @@ body {
   }
 }
 
+/* Mic button pulses while listening. */
+@keyframes mic-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(var(--danger) / 0.5);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgb(var(--danger) / 0);
+  }
+}
+
+.mic-live {
+  animation: mic-pulse 1s ease-out infinite;
+}
+
 /* Shared button polish: a pointer cursor on desktop, an amber keyboard
    focus ring, and a pressed state that scales down and darkens slightly. */
 .press {
@@ -231,7 +299,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-vouch-slide-up,
-  .animate-toast-fade {
+  .animate-toast-fade,
+  .mic-live {
     animation: none;
   }
 

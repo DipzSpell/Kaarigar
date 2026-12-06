@@ -1,8 +1,7 @@
 import { useEffect, useId } from 'react'
 
 // Shared bottom sheet: dim backdrop, slides up, closes on backdrop tap or
-// Escape. It is `fixed`, and on desktop the phone frame is the containing
-// block (see .app-frame in index.css), so it stays inside the frame.
+// Escape. Mobile: slides up from the bottom. Desktop: centred dialog.
 export default function BottomSheet({ title, subtitle, closeLabel, onClose, children }) {
   const titleId = useId()
 
@@ -16,18 +15,18 @@ export default function BottomSheet({ title, subtitle, closeLabel, onClose, chil
 
   return (
     <div
-      className="sheet-backdrop fixed inset-0 z-50 flex items-end"
+      className="sheet-backdrop fixed inset-0 z-50 flex items-end md:items-center md:justify-center md:p-6"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="animate-vouch-slide-up max-h-[90%] w-full overflow-y-auto rounded-t-[20px] bg-card p-5"
+        className="animate-vouch-slide-up max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl bg-card p-5 md:max-w-md md:rounded-3xl md:p-6 md:shadow-lift"
         style={{ paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))' }}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" aria-hidden="true" />
+        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line md:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id={titleId} className="text-[20px] font-semibold text-ink">
