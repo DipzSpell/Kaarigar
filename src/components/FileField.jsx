@@ -36,7 +36,7 @@ export function FilePreview({ id, className = '', alt = '', link = true }) {
 }
 
 // One document slot: label, required/optional tag, preview, upload/replace.
-export default function FileField({ label, hint, value, onChange, lang, required = false, error, round = false }) {
+export default function FileField({ label, hint, value, onChange, lang, required = false, error, round = false, kind = 'doc' }) {
   const t = strings[lang]
   const inputId = useId()
   const [busy, setBusy] = useState(false)
@@ -48,7 +48,7 @@ export default function FileField({ label, hint, value, onChange, lang, required
     if (!file) return
     setBusy(true)
     setLocalError(null)
-    const result = await saveFile(file)
+    const result = await saveFile(file, { kind })
     setBusy(false)
     if (!result.ok) {
       setLocalError(t.fileError)

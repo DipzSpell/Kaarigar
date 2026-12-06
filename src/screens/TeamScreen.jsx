@@ -3,6 +3,7 @@ import { categories, societies } from '../data.js'
 import { categoryLabel, strings } from '../strings.js'
 import { TEAM_PIN, maskPhone, teamLogin, teamLogout, updateApplication } from '../accounts.js'
 import { navigate } from '../router.js'
+import { backend } from '../supabase.js'
 import { inputClass } from '../components/BottomSheet.jsx'
 import { FilePreview } from '../components/FileField.jsx'
 import { Icon, Link, Pill, ScreenHeader } from '../components/ui.jsx'
@@ -24,41 +25,93 @@ const fmtDate = (at) =>
 
 function PinGate({ t }) {
   const [pin, setPin] = useState('')
-  const [error, setError] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true)
+    const result = await teamLogin(backend ? { email: email.trim(), password } : { pin })
+    setBusy(false)
+    if (!result.ok) setError(t[result.error])
+  }
+
   return (
     <div className="mx-auto max-w-sm px-4 py-12">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!teamLogin(pin)) setError(true)
-        }}
-        className="rounded-3xl border border-line bg-card p-6 text-center shadow-card"
-      >
+      <form onSubmit={submit} className="rounded-3xl border border-line bg-card p-6 text-center shadow-card">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-ambertint text-amberdeep">
           <Icon.Shield className="h-7 w-7" />
         </span>
         <h2 className="mt-3 text-[20px] font-semibold text-ink">{t.teamTitle}</h2>
-        <label htmlFor="team-pin" className="mt-4 block text-[13px] text-inksoft">
-          {t.teamPinLabel}
-        </label>
-        <input
-          id="team-pin"
-          type="password"
-          inputMode="numeric"
-          autoFocus
-          value={pin}
-          onChange={(e) => {
-            setPin(e.target.value)
-            setError(false)
-          }}
-          className={`${inputClass} mt-1.5 text-center text-[20px] tracking-[8px]`}
-        />
-        {error && <p className="mt-2 text-[13px] text-danger" role="alert">{t.teamPinWrong}</p>}
-        <button type="submit" className="press app-on-amber mt-4 h-12 w-full rounded-xl bg-amber text-[15px] font-semibold text-ink">
-          {t.enter}
+        {backend ? (
+          <>
+            <label htmlFor="team-email" className="mt-4 block text-left text-[13px] text-inksoft">
+              {t.teamEmail}
+            </label>
+            <input
+              id="team-email"
+              type="email"
+              autoComplete="username"
+              autoFocus
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                setError(null)
+              }}
+              className={`${inputClass} mt-1.5`}
+            />
+            <label htmlFor="team-password" className="mt-3 block text-left text-[13px] text-inksoft">
+              {t.teamPassword}
+            </label>
+            <input
+              id="team-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setError(null)
+              }}
+              className={`${inputClass} mt-1.5`}
+            />
+          </>
+        ) : (
+          <>
+            <label htmlFor="team-pin" className="mt-4 block text-[13px] text-inksoft">
+              {t.teamPinLabel}
+            </label>
+            <input
+              id="team-pin"
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              value={pin}
+              onChange={(e) => {
+                setPin(e.target.value)
+                setError(null)
+              }}
+              className={`${inputClass} mt-1.5 text-center text-[20px] tracking-[8px]`}
+            />
+          </>
+        )}
+        {error && <p className="mt-2 text-[13px] text-danger" role="alert">{error}</p>}
+        <button
+          type="submit"
+          disabled={busy}
+          className="press app-on-amber mt-4 h-12 w-full rounded-xl bg-amber text-[15px] font-semibold text-ink disabled:opacity-60"
+        >
+          {busy ? '…' : t.enter}
         </button>
         <p className="mt-3 text-[12px] text-inksoft">
-          {t.teamDemoPin}: <b>{TEAM_PIN}</b>
+          {backend ? (
+            t.teamLoginHint
+          ) : (
+            <>
+              {t.teamDemoPin}: <b>{TEAM_PIN}</b>
+            </>
+          )}
         </p>
       </form>
     </div>
@@ -156,7 +209,10 @@ function AppDetail({ t, lang, app, onApprove, onToast }) {
   const c = categories.find((x) => x.id === app.data.trade)
   const d = app.data
   const isReferral = app.type === 'referral'
-  const ready = REQUIRED_CHECKS.every((k) => checks[k])
+  const refs = d.refs ?? []
+  // Without references there is nobody to call, so that check is optional.
+  const required = refs.length ? REQUIRED_CHECKS : REQUIRED_CHECKS.filter((k) => k !== 'refs')
+  const ready = required.every((k) => checks[k])
   const closed = ['approved', 'rejected'].includes(app.status)
 
   function toggle(key) {
@@ -166,7 +222,9 @@ function AppDetail({ t, lang, app, onApprove, onToast }) {
     setError(null)
   }
 
-  function decide(status) {
+  const [busy, setBusy] = useState(false)
+
+  async function decide(status) {
     if ((status === 'needs_info' || status === 'rejected') && !note.trim()) {
       setError(t.decisionNoteRequired)
       return
@@ -175,8 +233,18 @@ function AppDetail({ t, lang, app, onApprove, onToast }) {
       setError(t.approveNeedsChecks)
       return
     }
-    updateApplication(app.id, { status, note: note.trim(), checks }, { status, by: 'team', note: note.trim() })
-    if (status === 'approved') onApprove(app)
+    setBusy(true)
+    const result = await updateApplication(
+      app.id,
+      { status, note: note.trim(), checks },
+      { status, by: 'team', note: note.trim() },
+    )
+    setBusy(false)
+    if (!result.ok) {
+      setError(t[result.error] ?? result.error)
+      return
+    }
+    if (status === 'approved') await onApprove(app)
     onToast(status === 'approved' ? t.approvedToast : t[`status_${status}`])
     navigate('/team', { replace: true })
   }
@@ -259,8 +327,11 @@ function AppDetail({ t, lang, app, onApprove, onToast }) {
             </Section>
 
             <Section title={t.refTitle}>
+              {refs.length === 0 && (
+                <p className="rounded-xl bg-ambertint/60 px-3.5 py-3 text-[14px] text-amberdeep">⚠ {t.refsNoneTeam}</p>
+              )}
               <ul className="flex flex-col gap-2">
-                {d.refs.map((r, i) => (
+                {refs.map((r, i) => (
                   <li key={i} className="flex items-center justify-between gap-3 rounded-xl bg-paper p-3">
                     <span className="min-w-0 text-[14px] text-ink">
                       <b>{r.name}</b> · {r.flat}
@@ -294,7 +365,7 @@ function AppDetail({ t, lang, app, onApprove, onToast }) {
                     />
                     <span className="text-[14px] leading-snug text-ink">
                       {t[`chk_${k}`]}
-                      {REQUIRED_CHECKS.includes(k) && (
+                      {required.includes(k) && (
                         <span className="block text-[11px] font-semibold text-amberdeep">{t.chkRequiredNote}</span>
                       )}
                     </span>
@@ -306,7 +377,7 @@ function AppDetail({ t, lang, app, onApprove, onToast }) {
         )}
 
         {!closed && (
-          <Section title={t.decisionNote}>
+          <Section title={busy ? t.saving : t.decisionNote}>
             <textarea
               rows={3}
               value={note}

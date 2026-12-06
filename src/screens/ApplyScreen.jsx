@@ -48,6 +48,8 @@ const EMPTY = {
   ],
 }
 
+const isBlankRef = (r) => !r.name.trim() && !r.flat.trim() && !r.phone.trim()
+
 function Chip({ active, onClick, children }) {
   return (
     <button
@@ -72,7 +74,7 @@ function SummaryRow({ label, value }) {
   )
 }
 
-export default function ApplyScreen({ lang, user, onSubmitted }) {
+export default function ApplyScreen({ lang, user, ready = true, onSubmitted }) {
   const t = strings[lang]
   const existing = user ? applicationFor(user.id) : null
 
@@ -105,12 +107,15 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
   const [consent, setConsent] = useState({ verify: false, truth: false })
   const [errors, setErrors] = useState({})
   const [done, setDone] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
 
   // Not logged in as a kaarigar → go log in first.
+  // (Waits for `ready`: with Supabase the session loads a moment after start.)
   useEffect(() => {
+    if (!ready) return
     if (!user) navigate('/login?role=kaarigar&next=/partner/apply', { replace: true })
     else if (user.role !== 'kaarigar') navigate('/partner', { replace: true })
-  }, [user])
+  }, [user, ready])
 
   // Autosave draft (documents are already in IndexedDB; this saves ids).
   useEffect(() => {
@@ -164,17 +169,45 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
       if (data.pan && !isPan(data.pan)) e.pan = t.panError
     }
     if (s === 3) {
+      // References are optional: an empty one is skipped, a started one
+      // must be complete.
+      const seen = new Set()
       data.refs.forEach((r, i) => {
-        if (!r.name.trim() || !r.flat.trim() || !isMobile(cleanMobile(r.phone))) e[`ref${i}`] = t.refError
+        if (isBlankRef(r)) return
+        const phone = cleanMobile(r.phone)
+        if (!r.name.trim() || !r.flat.trim() || !isMobile(phone)) e[`ref${i}`] = t.refIncomplete
+        else if (phone === user.phone) e[`ref${i}`] = t.refSelfPhone
+        else if (seen.has(phone)) e[`ref${i}`] = t.refSamePhone
+        seen.add(phone)
       })
-      const phones = data.refs.map((r) => cleanMobile(r.phone))
-      if (!e.ref0 && !e.ref1 && (phones[0] === phones[1] || phones.includes(user.phone))) {
-        e.ref1 = t.refSamePhone
-      }
     }
     if (s === 4 && !(consent.verify && consent.truth)) e.consent = t.consentError
     setErrors(e)
-    return Object.keys(e).length === 0
+    const ok = Object.keys(e).length === 0
+    if (!ok) showFirstError()
+    return ok
+  }
+
+  // Bring the first error into view and put the cursor in its field.
+  function showFirstError() {
+    requestAnimationFrame(() => {
+      const alert = document.querySelector('[data-apply-form] [role="alert"]')
+      alert?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      const field = document.querySelector('[data-apply-form] [aria-invalid="true"]')
+      field?.focus({ preventScroll: true })
+    })
+  }
+
+  function skipRefs() {
+    set('refs', EMPTY.refs.map((r) => ({ ...r })))
+    setErrors({})
+    setStep(4)
+  }
+
+  function handleFormSubmit(event) {
+    event.preventDefault()
+    if (step === STEPS.length - 1) submit()
+    else goNext()
   }
 
   function goNext() {
@@ -187,7 +220,7 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
     setStep((s) => Math.min(s + 1, STEPS.length - 1))
   }
 
-  function submit() {
+  async function submit() {
     for (let s = 0; s < STEPS.length; s += 1) {
       if (!validate(s)) {
         setStep(s)
@@ -201,11 +234,19 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
       experience: Number(data.experience) || 0,
       visitCharge: Number(data.visitCharge) || 0,
       pan: data.pan.toUpperCase(),
-      refs: data.refs.map((r) => ({ ...r, phone: cleanMobile(r.phone), flat: r.flat.toUpperCase() })),
+      refs: data.refs
+        .filter((r) => !isBlankRef(r))
+        .map((r) => ({ name: r.name.trim(), phone: cleanMobile(r.phone), flat: r.flat.trim().toUpperCase() })),
     }
-    const app = submitApplication(user, { data: clean, docs })
+    setSubmitting(true)
+    const result = await submitApplication(user, { data: clean, docs })
+    setSubmitting(false)
+    if (!result.ok) {
+      setErrors({ consent: t[result.error] ?? result.error })
+      return
+    }
     clearDraft()
-    setDone(app)
+    setDone(result.app)
     onSubmitted?.()
   }
 
@@ -240,7 +281,7 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
     <>
       <ScreenHeader title={t.applyTitle} subtitle={t.draftSaved} backLabel={t.back} fallback="/partner" />
 
-      <div className="mx-auto max-w-2xl px-4 pb-32 pt-4 md:px-8 md:pb-12">
+      <div className="mx-auto max-w-2xl px-4 pt-4 md:px-8">
         {/* Progress */}
         <ol className="grid grid-cols-5 gap-1.5" aria-label={`${t.stepOf} ${step + 1}/${STEPS.length}`}>
           {STEPS.map((key, i) => (
@@ -253,10 +294,21 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
           ))}
         </ol>
 
-        <div className="mt-5 rounded-3xl border border-line bg-card p-5 shadow-card md:p-7">
+        <form
+          id="apply-form"
+          data-apply-form
+          onSubmit={handleFormSubmit}
+          noValidate
+          className="mt-5 rounded-3xl border border-line bg-card p-5 shadow-card md:p-7"
+        >
           <h2 className="text-[20px] font-semibold text-ink">
             {t.stepOf} {step + 1}: {t[STEPS[step]]}
           </h2>
+          {Object.values(errors).some(Boolean) && (
+            <p className="mt-3 rounded-xl bg-danger/10 px-3.5 py-2.5 text-[13px] font-semibold text-danger">
+              ⚠ {t.fixErrors}
+            </p>
+          )}
 
           {step === 0 && (
             <>
@@ -381,7 +433,7 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
 
           {step === 2 && (
             <div className="mt-4 flex flex-col gap-3">
-              <FileField lang={lang} round required label={t.profilePhoto} hint={t.profilePhotoHint} value={docs.photo} onChange={(id) => setDoc('photo', id)} error={errors.photo} />
+              <FileField lang={lang} kind="photo" round required label={t.profilePhoto} hint={t.profilePhotoHint} value={docs.photo} onChange={(id) => setDoc('photo', id)} error={errors.photo} />
 
               <div className="rounded-2xl border border-line p-3.5">
                 <label htmlFor="ap-aadhaar" className="text-[14px] font-semibold text-ink">
@@ -390,8 +442,13 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
                 {data.aadhaarLast4 && !aadhaar ? (
                   <div className="mt-2 flex items-center justify-between rounded-xl bg-paper px-3.5 py-3">
                     <span className="font-semibold tracking-[2px] text-ink">•••• •••• {data.aadhaarLast4}</span>
-                    <span className="flex items-center gap-1 text-[13px] text-verified">
-                      <Icon.Check className="h-4 w-4" /> OK
+                    <span className="flex items-center gap-3">
+                      <span className="flex items-center gap-1 text-[13px] text-verified">
+                        <Icon.Check className="h-4 w-4" /> OK
+                      </span>
+                      <button type="button" onClick={() => set('aadhaarLast4', '')} className="press text-[13px] font-semibold text-amberdeep">
+                        {t.edit}
+                      </button>
                     </span>
                   </div>
                 ) : (
@@ -403,8 +460,15 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
                     value={aadhaar}
                     onChange={(e) => {
                       const digits = e.target.value.replace(/\D/g, '').slice(0, 12)
-                      setAadhaar(digits.replace(/(\d{4})(?=\d)/g, '$1 '))
                       setErrors((er) => ({ ...er, aadhaar: null }))
+                      // Valid number: keep only the last 4 digits, right away,
+                      // so leaving this step can't lose it.
+                      if (isAadhaar(digits)) {
+                        set('aadhaarLast4', digits.slice(-4))
+                        setAadhaar('')
+                        return
+                      }
+                      setAadhaar(digits.replace(/(\d{4})(?=\d)/g, '$1 '))
                     }}
                     placeholder="XXXX XXXX XXXX"
                     aria-invalid={Boolean(errors.aadhaar)}
@@ -435,14 +499,15 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
           {step === 3 && (
             <>
               <p className="mt-2 text-[14px] text-inksoft">{t.refHint}</p>
+              <p className="mt-2 rounded-xl bg-ambertint/60 px-3.5 py-2.5 text-[13px] text-amberdeep">💡 {t.refOptionalHint}</p>
               {data.refs.map((ref, i) => (
                 <fieldset key={i} className="mt-4 rounded-2xl border border-line p-4">
                   <legend className="px-1 text-[14px] font-semibold text-ink">
-                    {t.refN} {i + 1}
+                    {t.refN} {i + 1} <span className="font-normal text-inksoft">({t.optional})</span>
                   </legend>
                   <div className="grid gap-x-3 md:grid-cols-3">
                     <Field id={`ref-${i}-name`} label={t.refName}>
-                      <input id={`ref-${i}-name`} value={ref.name} onChange={(e) => setRef(i, 'name', e.target.value)} className={inputClass} />
+                      <input id={`ref-${i}-name`} value={ref.name} onChange={(e) => setRef(i, 'name', e.target.value)} aria-invalid={Boolean(errors[`ref${i}`])} className={inputClass} />
                     </Field>
                     <Field id={`ref-${i}-flat`} label={t.refFlat}>
                       <input id={`ref-${i}-flat`} value={ref.flat} onChange={(e) => setRef(i, 'flat', e.target.value)} placeholder="B-402" className={inputClass} />
@@ -454,6 +519,13 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
                   {errors[`ref${i}`] && <p className="mt-2 text-[13px] text-danger" role="alert">{errors[`ref${i}`]}</p>}
                 </fieldset>
               ))}
+              <button
+                type="button"
+                onClick={skipRefs}
+                className="press mt-4 h-11 w-full rounded-xl border border-dashed border-line text-[14px] font-semibold text-inksoft hover:border-amber hover:text-ink"
+              >
+                {t.skipRefs} →
+              </button>
             </>
           )}
 
@@ -469,7 +541,13 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
                 <SummaryRow label={t.workDays} value={`${data.days.map((d) => t.days[d]).join(', ')} · ${data.from}–${data.to}`} />
                 <SummaryRow label={t.aadhaarNumber} value={data.aadhaarLast4 ? `•••• ${data.aadhaarLast4}` : ''} />
                 <SummaryRow label={t.documents} value={`${Object.values(docs).filter(Boolean).length} ✓`} />
-                <SummaryRow label={t.refTitle} value={data.refs.map((r) => `${r.name} (${r.flat})`).join(', ')} />
+                <SummaryRow
+                  label={t.refTitle}
+                  value={
+                    data.refs.filter((r) => !isBlankRef(r)).map((r) => `${r.name} (${r.flat})`).join(', ') ||
+                    t.refsNone
+                  }
+                />
               </dl>
               <button type="button" onClick={() => setStep(0)} className="press mt-2 text-[14px] font-semibold text-amberdeep">
                 ✎ {t.edit}
@@ -497,31 +575,36 @@ export default function ApplyScreen({ lang, user, onSubmitted }) {
               </div>
             </>
           )}
-        </div>
-      </div>
+        </form>
 
-      {/* Step navigation: fixed on phones, inline on desktop */}
-      <div
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/95 px-4 pt-3 backdrop-blur md:static md:mx-auto md:max-w-2xl md:border-0 md:bg-transparent md:px-8 md:pb-12 md:pt-0"
-        style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}
-      >
+        {/* Step navigation: sticks to the bottom of the screen on every size,
+            so Next / Previous are always in reach on long steps. */}
+        <div
+          className="sticky bottom-0 z-30 -mx-4 mt-4 border-t border-line bg-card/95 px-4 pt-3 backdrop-blur md:mx-0 md:mb-6 md:rounded-2xl md:border md:shadow-lift"
+          style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}
+        >
         <div className="flex gap-2">
           {step > 0 && (
             <button
               type="button"
-              onClick={() => setStep((s) => s - 1)}
+              onClick={() => {
+                setErrors({})
+                setStep((s) => s - 1)
+              }}
               className="press h-12 rounded-xl border border-line bg-card px-5 text-[15px] font-semibold text-ink"
             >
               {t.previous}
             </button>
           )}
           <button
-            type="button"
-            onClick={step === STEPS.length - 1 ? submit : goNext}
-            className="press app-on-amber flex h-12 flex-1 items-center justify-center rounded-xl bg-amber text-[15px] font-semibold text-ink"
+            type="submit"
+            form="apply-form"
+            disabled={submitting}
+            className="press app-on-amber flex h-12 flex-1 items-center justify-center rounded-xl bg-amber text-[15px] font-semibold text-ink disabled:opacity-60"
           >
-            {step === STEPS.length - 1 ? t.submitApp : t.next}
+            {submitting ? t.saving : step === STEPS.length - 1 ? t.submitApp : t.next}
           </button>
+        </div>
         </div>
       </div>
     </>

@@ -16,6 +16,7 @@ import TeamScreen from './screens/TeamScreen.jsx'
 import { strings } from './strings.js'
 import { categories, societies, workers as baseWorkers } from './data.js'
 import { navigate, useRoute } from './router.js'
+import { backend } from './supabase.js'
 import {
   currentUser,
   listingsFromApplications,
@@ -132,7 +133,7 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const t = strings[lang]
 
-  const listings = listingsFromApplications(store.applications)
+  const listings = listingsFromApplications(store)
   const workers = buildWorkers(data, listings)
   const topIds = topPickIds(workers)
   const society = societies.find((s) => s.id === societyId) ?? societies[0]
@@ -264,7 +265,13 @@ export default function App() {
 
   // Team approved an application: residents who recommended this person
   // become their first vouches.
-  function handleApprove(app) {
+  async function handleApprove(app) {
+    if (backend) {
+      // The database adds the referral vouches itself — just reload them.
+      const remote = await loadRemote()
+      if (remote) setData((current) => ({ ...current, ...remote }))
+      return
+    }
     const referrals = referralsFor(app.phone)
     const newVouches = referrals
       .filter((r) => app.data.societies.includes(r.recommendedBy.societyId))
@@ -294,10 +301,19 @@ export default function App() {
       at: Date.now(),
     }
     update('vouches', [...data.vouches, vouch])
-    pushVouch(vouch)
     setVouchWorker(null)
     setFlashWorkerId(worker.id)
     showToast(t.vouchDone)
+    // Server has the final say (one vouch per flat); undo if it refuses.
+    pushVouch(vouch).then((result) => {
+      if (result.ok) return
+      setData((current) => {
+        const vouches = current.vouches.filter((v) => v !== vouch)
+        saveLocal('vouches', vouches)
+        return { ...current, vouches }
+      })
+      showToast(result.conflict ? t.alreadyVouched : t.errorTitle)
+    })
     return undefined
   }
 
@@ -308,15 +324,23 @@ export default function App() {
     }
     const report = { workerId: worker.id, flat: flat.toUpperCase(), reason, at: Date.now() }
     update('reports', [...data.reports, report])
-    pushReport(report)
     setReportWorker(null)
     showToast(t.reportDone)
+    pushReport(report).then((result) => {
+      if (result.ok) return
+      setData((current) => {
+        const reports = current.reports.filter((r) => r !== report)
+        saveLocal('reports', reports)
+        return { ...current, reports }
+      })
+      showToast(result.conflict ? t.alreadyReported : t.errorTitle)
+    })
     return undefined
   }
 
-  function handleAddWorker({ name, phone, note, yearsActive }) {
+  async function handleAddWorker({ name, phone, note, yearsActive }) {
     if (!resident) return
-    submitReferral(resident, {
+    const result = await submitReferral(resident, {
       name,
       phone,
       note,
@@ -324,6 +348,10 @@ export default function App() {
       categoryId: route.id,
       societyId,
     })
+    if (!result.ok) {
+      showToast(t[result.error] ?? result.error)
+      return
+    }
     setAddOpen(false)
     showToast(t.recommendDone)
   }
@@ -412,7 +440,7 @@ export default function App() {
       )
       break
     case 'apply':
-      screen = <ApplyScreen lang={lang} user={user} />
+      screen = <ApplyScreen lang={lang} user={user} ready={store.ready} />
       break
     case 'team':
     case 'teamApp':

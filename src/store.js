@@ -1,9 +1,10 @@
-// Where vouches, added kaarigar and reports live.
+// Where vouches, reports and favourites live.
 //
 // Always: localStorage, so the app works offline and with no setup.
-// Optionally: Supabase (shared between neighbours), switched on by setting
-// VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env. Tables and the
-// one-vouch-per-flat constraint are in supabase/schema.sql.
+// With Supabase configured (src/supabase.js): vouches and reports are shared
+// between neighbours. Writes go through the logged-in user's session, and
+// the database sets the flat from their profile (supabase/schema.sql).
+import { backend, supabase } from './supabase.js'
 
 const KEYS = {
   vouches: 'kaarigar-vouch-list',
@@ -13,10 +14,7 @@ const KEYS = {
   legacyVouches: 'kaarigar-vouches',
 }
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '')
-const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
-
-export const remoteEnabled = Boolean(SUPABASE_URL && SUPABASE_KEY)
+export const remoteEnabled = backend
 
 function read(key, fallback) {
   try {
@@ -80,111 +78,56 @@ export function saveLocal(key, value) {
   write(KEYS[key], value)
 }
 
-// ---------- Supabase (optional) ----------
+// ---------- Supabase ----------
 
-async function rest(path, options = {}) {
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    ...options,
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-    signal: AbortSignal.timeout(8000),
-  })
-  if (response.status === 409) return { conflict: true }
-  if (!response.ok) throw new Error(`Supabase ${response.status}`)
-  return response.status === 204 || response.status === 201
-    ? {}
-    : response.json()
-}
-
-// Shared state from Supabase, in the same shape as loadLocal(), or null when
+// Shared vouches and reports, in the same shape as loadLocal(), or null when
 // Supabase is off or unreachable (the app then keeps its local state).
 export async function loadRemote() {
-  if (!remoteEnabled) return null
-  try {
-    const [vouches, added, reports] = await Promise.all([
-      rest('vouches?select=worker_id,flat_number,review,created_at&order=created_at.asc'),
-      rest('workers?select=*&order=created_at.asc'),
-      rest('reports?select=worker_id,flat_number,reason,created_at'),
-    ])
-    return {
-      vouches: vouches.map((v) => ({
-        workerId: v.worker_id,
-        flat: v.flat_number,
-        review: v.review || '',
-        at: Date.parse(v.created_at),
-      })),
-      added: added.map((w) => ({
-        id: w.id,
-        name: w.name,
-        categoryId: w.category_id,
-        societyId: w.society_id,
-        phone: w.phone,
-        note: w.note || '',
-        yearsActive: w.years_active || 0,
-        vouchCount: 0,
-        vouchedBy: [],
-        lastCalledDays: 0,
-        createdAt: Date.parse(w.created_at),
-      })),
-      reports: reports.map((r) => ({
-        workerId: r.worker_id,
-        flat: r.flat_number,
-        reason: r.reason,
-        at: Date.parse(r.created_at),
-      })),
-    }
-  } catch (error) {
-    console.warn('[store] Supabase load failed, staying local:', error.message)
+  if (!backend) return null
+  const [vouches, reports] = await Promise.all([
+    supabase.from('vouches').select('worker_id,flat_number,review,created_at').order('created_at'),
+    supabase.from('reports').select('worker_id,flat_number,reason,created_at'),
+  ])
+  if (vouches.error || reports.error) {
+    console.warn('[store] Supabase load failed, staying local:', (vouches.error || reports.error).message)
     return null
+  }
+  return {
+    vouches: vouches.data.map((v) => ({
+      workerId: v.worker_id,
+      flat: v.flat_number,
+      review: v.review || '',
+      at: Date.parse(v.created_at),
+    })),
+    reports: reports.data.map((r) => ({
+      workerId: r.worker_id,
+      flat: r.flat_number,
+      reason: r.reason,
+      at: Date.parse(r.created_at),
+    })),
   }
 }
 
-// Writes return { conflict: true } when the database already has that
-// (worker, flat) pair, so the UI can say "already vouched".
-export async function pushVouch({ workerId, flat, review }) {
-  if (!remoteEnabled) return {}
-  return rest('vouches', {
-    method: 'POST',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ worker_id: workerId, flat_number: flat, review: review || null }),
-  }).catch((error) => {
-    console.warn('[store] vouch not synced:', error.message)
-    return {}
-  })
+// Resolves { ok } or { ok: false, conflict } when that flat already vouched.
+// The flat sent here is ignored by the database — it uses the profile's.
+export async function pushVouch({ workerId, review }) {
+  if (!backend) return { ok: true }
+  const { error } = await supabase
+    .from('vouches')
+    .insert({ worker_id: workerId, flat_number: '-', review: review || null })
+  if (!error) return { ok: true }
+  if (error.code === '23505') return { ok: false, conflict: true }
+  console.warn('[store] vouch not saved:', error.message)
+  return { ok: false, error: error.message }
 }
 
-export async function pushWorker(worker) {
-  if (!remoteEnabled) return {}
-  return rest('workers', {
-    method: 'POST',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({
-      id: worker.id,
-      name: worker.name,
-      category_id: worker.categoryId,
-      society_id: worker.societyId,
-      phone: worker.phone,
-      note: worker.note || null,
-      years_active: worker.yearsActive || 0,
-    }),
-  }).catch((error) => {
-    console.warn('[store] worker not synced:', error.message)
-    return {}
-  })
-}
-
-export async function pushReport({ workerId, flat, reason }) {
-  if (!remoteEnabled) return {}
-  return rest('reports', {
-    method: 'POST',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ worker_id: workerId, flat_number: flat, reason }),
-  }).catch((error) => {
-    console.warn('[store] report not synced:', error.message)
-    return {}
-  })
+export async function pushReport({ workerId, reason }) {
+  if (!backend) return { ok: true }
+  const { error } = await supabase
+    .from('reports')
+    .insert({ worker_id: workerId, flat_number: '-', reason })
+  if (!error) return { ok: true }
+  if (error.code === '23505') return { ok: false, conflict: true }
+  console.warn('[store] report not saved:', error.message)
+  return { ok: false, error: error.message }
 }

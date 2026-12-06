@@ -1,15 +1,8 @@
 import { useState } from 'react'
 import { societies } from '../data.js'
 import { strings } from '../strings.js'
-import {
-  checkOtp,
-  cleanMobile,
-  createAccount,
-  findAccount,
-  isMobile,
-  issueOtp,
-  login,
-} from '../accounts.js'
+import { cleanMobile, createAccount, isMobile, sendOtp as requestOtp, verifyOtp } from '../accounts.js'
+import { OTP_LENGTH, backend } from '../supabase.js'
 import { navigate } from '../router.js'
 import { Field, inputClass } from '../components/BottomSheet.jsx'
 import { Icon, ScreenHeader } from '../components/ui.jsx'
@@ -50,6 +43,7 @@ export default function LoginScreen({ lang, query, defaultSocietyId, onDone }) {
   const [societyId, setSocietyId] = useState(defaultSocietyId)
   const [flat, setFlat] = useState('')
   const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
 
   const next = query.next || (role === 'kaarigar' ? '/partner' : '/')
 
@@ -58,37 +52,45 @@ export default function LoginScreen({ lang, query, defaultSocietyId, onDone }) {
     navigate(account.role === 'kaarigar' && !query.next ? '/partner' : next, { replace: true })
   }
 
-  function sendOtp(event) {
+  async function sendOtp(event) {
     event?.preventDefault()
     const clean = cleanMobile(phone)
     if (!isMobile(clean)) {
       setError(t.phoneError)
       return
     }
+    setBusy(true)
+    const result = await requestOtp(clean)
+    setBusy(false)
+    if (!result.ok) {
+      setError(t[result.error] ?? result.error)
+      return
+    }
     setPhone(clean)
-    setDemoCode(issueOtp(clean))
+    setDemoCode(result.demoCode ?? null)
     setOtp('')
     setError(null)
     setStep('otp')
   }
 
-  function verify(event) {
+  async function verify(event) {
     event.preventDefault()
-    if (!checkOtp(phone, otp)) {
-      setError(t.wrongOtp)
+    setBusy(true)
+    const result = await verifyOtp(phone, otp)
+    setBusy(false)
+    if (!result.ok) {
+      setError(t[result.error] ?? result.error)
       return
     }
     setError(null)
-    const existing = findAccount(phone)
-    if (existing) {
-      login(existing.id)
-      finish(existing, false)
+    if (result.account) {
+      finish(result.account, false)
       return
     }
     setStep('details')
   }
 
-  function create(event) {
+  async function create(event) {
     event.preventDefault()
     if (!name.trim()) {
       setError(t.nameError)
@@ -98,14 +100,20 @@ export default function LoginScreen({ lang, query, defaultSocietyId, onDone }) {
       setError(t.flatError)
       return
     }
-    const account = createAccount({
+    setBusy(true)
+    const result = await createAccount({
       role,
       phone,
       name,
       societyId: role === 'resident' ? societyId : null,
       flat: role === 'resident' ? flat : null,
     })
-    finish(account, true)
+    setBusy(false)
+    if (!result.ok) {
+      setError(t[result.error] ?? result.error)
+      return
+    }
+    finish(result.account, true)
   }
 
   return (
@@ -155,8 +163,8 @@ export default function LoginScreen({ lang, query, defaultSocietyId, onDone }) {
                   />
                 </div>
               </Field>
-              <button type="submit" className={`${primaryBtn} mt-5`}>
-                {t.sendOtp}
+              <button type="submit" disabled={busy} className={`${primaryBtn} mt-5`}>
+                {busy ? '…' : t.sendOtp}
               </button>
             </form>
           )}
@@ -180,7 +188,7 @@ export default function LoginScreen({ lang, query, defaultSocietyId, onDone }) {
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   autoFocus
-                  maxLength={4}
+                  maxLength={OTP_LENGTH}
                   value={otp}
                   onChange={(event) => {
                     setOtp(event.target.value.replace(/\D/g, ''))
@@ -190,7 +198,7 @@ export default function LoginScreen({ lang, query, defaultSocietyId, onDone }) {
                   className={`${inputClass} text-center text-[22px] tracking-[12px]`}
                 />
               </Field>
-              <button type="submit" disabled={otp.length !== 4} className={`${primaryBtn} mt-5`}>
+              <button type="submit" disabled={busy || otp.length !== OTP_LENGTH} className={`${primaryBtn} mt-5`}>
                 {t.verifyOtp}
               </button>
               <div className="mt-3 flex justify-between text-[14px]">
@@ -257,13 +265,13 @@ export default function LoginScreen({ lang, query, defaultSocietyId, onDone }) {
                   {error}
                 </p>
               )}
-              <button type="submit" className={`${primaryBtn} mt-5`}>
+              <button type="submit" disabled={busy} className={`${primaryBtn} mt-5`}>
                 {t.createAccount}
               </button>
             </form>
           )}
         </div>
-        <p className="mt-4 text-center text-[12px] text-inksoft">{t.demoNotice}</p>
+        {!backend && <p className="mt-4 text-center text-[12px] text-inksoft">{t.demoNotice}</p>}
       </div>
     </>
   )

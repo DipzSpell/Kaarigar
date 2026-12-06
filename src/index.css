@@ -132,14 +132,15 @@ body {
   display: none;
 }
 
-/* Toasts sit above the mobile tab bar, and near the bottom on desktop. */
+/* Toasts sit above the mobile tab bar and the sticky action bars. */
 .toast-pos {
   bottom: calc(84px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 768px) {
   .toast-pos {
-    bottom: 24px;
+    /* Clear of the sticky action bars (apply form, profile). */
+    bottom: 104px;
   }
 }
 
