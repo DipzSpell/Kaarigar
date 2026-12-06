@@ -1,11 +1,11 @@
 export const categories = [
-  { id: 'ac',         name: 'AC repair',          hindi: 'एसी रिपेयर' },
-  { id: 'plumbing',   name: 'Plumbing',           hindi: 'नल-पाइप' },
-  { id: 'electrical', name: 'Electrical',         hindi: 'बिजली का काम' },
-  { id: 'tv',         name: 'TV repair',          hindi: 'टीवी रिपेयर' },
-  { id: 'carpenter',  name: 'Carpenter',          hindi: 'बढ़ई' },
-  { id: 'painting',   name: 'Painting',           hindi: 'पेंटिंग' },
-  { id: 'tiles',      name: 'Tiles & renovation', hindi: 'टाइल्स' },
+  { id: 'ac',         name: 'AC repair',          hindi: 'एसी रिपेयर',   icon: '❄️' },
+  { id: 'plumbing',   name: 'Plumbing',           hindi: 'नल-पाइप',     icon: '🚰' },
+  { id: 'electrical', name: 'Electrical',         hindi: 'बिजली का काम', icon: '💡' },
+  { id: 'tv',         name: 'TV repair',          hindi: 'टीवी रिपेयर',  icon: '📺' },
+  { id: 'carpenter',  name: 'Carpenter',          hindi: 'बढ़ई',        icon: '🪚' },
+  { id: 'painting',   name: 'Painting',           hindi: 'पेंटिंग',      icon: '🎨' },
+  { id: 'tiles',      name: 'Tiles & renovation', hindi: 'टाइल्स',      icon: '🧱' },
 ];
 
 export const societies = [
@@ -25,7 +25,7 @@ export const workers = [
     vouchCount: 11,
     vouchedBy: ['A-304', 'B-108', 'C-402', 'A-101', 'B-205'],
     yearsActive: 9,
-    lastCalled: '2 din pehle',
+    lastCalledDays: 2,
     note: 'Split aur window dono karte hain',
   },
   {
@@ -37,7 +37,7 @@ export const workers = [
     vouchCount: 7,
     vouchedBy: ['B-402', 'A-201', 'C-105'],
     yearsActive: 6,
-    lastCalled: '5 din pehle',
+    lastCalledDays: 5,
     note: 'Gas filling aur servicing',
   },
   {
@@ -49,7 +49,7 @@ export const workers = [
     vouchCount: 3,
     vouchedBy: ['C-203', 'B-501'],
     yearsActive: 2,
-    lastCalled: '3 hafte pehle',
+    lastCalledDays: 21,
     note: 'Naya hai, rate thoda kam lete hain',
   },
   {
@@ -61,7 +61,7 @@ export const workers = [
     vouchCount: 14,
     vouchedBy: ['A-201', 'B-402', 'C-301', 'A-105', 'B-104'],
     yearsActive: 12,
-    lastCalled: 'kal',
+    lastCalledDays: 1,
     note: 'Leakage aur bathroom fitting',
   },
   {
@@ -73,7 +73,7 @@ export const workers = [
     vouchCount: 9,
     vouchedBy: ['B-205', 'A-304', 'C-402'],
     yearsActive: 7,
-    lastCalled: '1 hafta pehle',
+    lastCalledDays: 7,
     note: 'Wiring, MCB, fan installation',
   },
   {
@@ -85,7 +85,7 @@ export const workers = [
     vouchCount: 4,
     vouchedBy: ['A-101', 'C-105'],
     yearsActive: 5,
-    lastCalled: '2 hafte pehle',
+    lastCalledDays: 14,
     note: 'LED panel aur display ka kaam',
   },
   {
@@ -97,7 +97,7 @@ export const workers = [
     vouchCount: 6,
     vouchedBy: ['B-108', 'A-201', 'C-301'],
     yearsActive: 11,
-    lastCalled: '4 din pehle',
+    lastCalledDays: 4,
     note: 'Almirah, door repair, loft',
   },
 
@@ -111,7 +111,7 @@ export const workers = [
     vouchCount: 12,
     vouchedBy: ['D-702', 'E-304', 'D-201', 'F-101'],
     yearsActive: 10,
-    lastCalled: '3 din pehle',
+    lastCalledDays: 3,
     note: 'Pura building ka wiring kar chuke hain',
   },
   {
@@ -123,7 +123,7 @@ export const workers = [
     vouchCount: 5,
     vouchedBy: ['E-304', 'D-508'],
     yearsActive: 4,
-    lastCalled: '1 hafta pehle',
+    lastCalledDays: 7,
     note: 'Tanki cleaning bhi karte hain',
   },
   {
@@ -135,7 +135,7 @@ export const workers = [
     vouchCount: 8,
     vouchedBy: ['F-101', 'D-702', 'E-205'],
     yearsActive: 8,
-    lastCalled: '2 mahine pehle',
+    lastCalledDays: 60,
     note: 'Ek room ek din me, team ke saath',
   },
   {
@@ -147,7 +147,7 @@ export const workers = [
     vouchCount: 3,
     vouchedBy: ['D-201', 'E-304'],
     yearsActive: 6,
-    lastCalled: '1 mahina pehle',
+    lastCalledDays: 30,
     note: 'Bathroom aur kitchen tiling',
   },
   {
@@ -159,7 +159,7 @@ export const workers = [
     vouchCount: 6,
     vouchedBy: ['E-205', 'D-508', 'F-101'],
     yearsActive: 5,
-    lastCalled: '6 din pehle',
+    lastCalledDays: 6,
     note: 'AMC bhi karte hain',
   },
 
@@ -173,7 +173,7 @@ export const workers = [
     vouchCount: 15,
     vouchedBy: ['Patil Wada', 'Shivaji Chowk', 'Bhoir Ali', 'Mandir Road'],
     yearsActive: 18,
-    lastCalled: 'kal',
+    lastCalledDays: 1,
     note: 'Gaon me yahi ek hain, sab inhi ko bulate hain',
   },
   {
@@ -185,7 +185,7 @@ export const workers = [
     vouchCount: 7,
     vouchedBy: ['Shivaji Chowk', 'Patil Wada', 'Nava Ghar'],
     yearsActive: 9,
-    lastCalled: '4 din pehle',
+    lastCalledDays: 4,
     note: 'Borewell aur pump ka kaam bhi',
   },
   {
@@ -197,7 +197,7 @@ export const workers = [
     vouchCount: 4,
     vouchedBy: ['Bhoir Ali', 'Mandir Road'],
     yearsActive: 7,
-    lastCalled: '2 hafte pehle',
+    lastCalledDays: 14,
     note: 'Lakdi ka darwaza aur khidki',
   },
 ];

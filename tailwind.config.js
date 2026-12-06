@@ -13,6 +13,7 @@ export default {
         ambertint: 'rgb(var(--ambertint) / <alpha-value>)',
         line: 'rgb(var(--line) / <alpha-value>)',
         whatsapp: 'rgb(var(--whatsapp) / <alpha-value>)',
+        danger: 'rgb(var(--danger) / <alpha-value>)',
       },
       fontFamily: {
         sans: ['Mukta', 'system-ui', 'sans-serif'],

@@ -1,8 +1,8 @@
 export const strings = {
   en: {
     title: 'Kaarigar',
-    themeLight: 'Light',
-    themeDark: 'Dark',
+    themeLight: 'Switch to light mode',
+    themeDark: 'Switch to dark mode',
     tagline: 'The kaarigar your neighbours have already called',
     society: 'Your society',
     whatWork: 'What needs fixing?',
@@ -13,28 +13,51 @@ export const strings = {
     morePrefix: 'and',
     moreSuffix: 'more',
     lastCall: 'Last call',
-    years: 'years working',
+    years: 'yrs working',
     empty: 'No kaarigar in this society yet',
     emptySub: 'You could be the first — know someone? Add them.',
     modalTitle: 'Did you call them?',
     flatLabel: 'Your flat number',
     flatError: 'Enter your flat number',
+    alreadyVouched: 'This flat has already vouched for them',
     confirm: 'Yes, I called them',
     cancel: 'Cancel',
+    close: 'Close',
     countWord: 'kaarigar',
     noCount: 'None yet',
     flatPlaceholder: 'e.g. B-402',
     whatsapp: 'WhatsApp',
     whatsappReady: 'WhatsApp is opening — message is ready, just hit send',
-    locateBtn: 'Find me by location',
+    vouchDone: 'Thanks! Your vouch is added',
+    locateBtn: 'Use my location',
     locateBusy: 'Searching...',
     locateError: 'Location not found — pick from the list',
     kmAway: 'km away',
+    addressToggle: 'Search by address',
     addressLabel: 'Your address',
-    addressPlaceholder: 'Or type your address — e.g. Sector 4, Kopar Khairane',
+    addressPlaceholder: 'e.g. Sector 4, Kopar Khairane',
     addressBtn: 'Find',
     addressFoundWord: 'found',
     addressNotFound: "This area isn't in the list yet — you could be the first.",
+    searchPlaceholder: 'Search a kaarigar by name',
+    searchEmpty: 'No kaarigar with that name in this society',
+    sortTop: 'Most vouched',
+    sortRecent: 'Recently called',
+    topPick: 'Top pick',
+    addWorker: '+ Add a kaarigar',
+    addTitle: 'Add a kaarigar',
+    addSub: 'Someone you have called and trust',
+    nameLabel: 'Name',
+    namePlaceholder: 'e.g. Suresh Patil',
+    nameError: 'Enter their name',
+    phoneLabel: 'Mobile number',
+    phonePlaceholder: '10 digits',
+    phoneError: 'Enter a valid 10-digit mobile number',
+    noteLabel: 'What do they do well? (optional)',
+    notePlaceholder: 'e.g. Fixes leaks fast, fair rates',
+    yearsLabel: 'Years working (optional)',
+    addSave: 'Add kaarigar',
+    addDone: 'Kaarigar added — your vouch is the first one',
     pitchHeadline:
       "When the AC breaks, you don't open Google. You ask the neighbour.",
     pitchBody:
@@ -46,17 +69,17 @@ export const strings = {
   },
   hinglish: {
     title: 'Kaarigar',
-    themeLight: 'Light',
-    themeDark: 'Dark',
+    themeLight: 'Light mode karo',
+    themeDark: 'Dark mode karo',
     tagline: 'Wo kaarigar jise aapke padosi bula chuke hain',
     society: 'Aapki society',
     whatWork: 'Kya kaam hai?',
     back: 'Wapas',
     call: 'Call karo',
     vouch: 'Maine bulaya tha',
-    neighbours: 'पड़ोसियों ने बुलाया है',
+    neighbours: 'padosiyon ne bulaya hai',
     morePrefix: 'aur',
-    moreSuffix: 'aur',
+    moreSuffix: 'log',
     lastCall: 'Last call',
     years: 'saal se',
     empty: 'Is society me abhi koi kaarigar nahi hai',
@@ -64,22 +87,45 @@ export const strings = {
     modalTitle: 'Aapne inhe bulaya tha?',
     flatLabel: 'Aapka flat number',
     flatError: 'Flat number daal do',
+    alreadyVouched: 'Is flat se pehle hi vouch ho chuka hai',
     confirm: 'Haan, maine bulaya tha',
     cancel: 'Rehne do',
+    close: 'Band karo',
     countWord: 'kaarigar',
     noCount: 'Abhi koi nahi',
     flatPlaceholder: 'Jaise B-402',
     whatsapp: 'WhatsApp',
     whatsappReady: 'WhatsApp khul raha hai — message ready hai, bas send dabao',
-    locateBtn: 'Meri location se dhundho',
+    vouchDone: 'Shukriya! Aapka vouch jud gaya',
+    locateBtn: 'Meri location',
     locateBusy: 'Dhundh rahe hain...',
     locateError: 'Location nahi mili — list se chun lo',
     kmAway: 'km door',
+    addressToggle: 'Address se dhundho',
     addressLabel: 'Aapka address',
-    addressPlaceholder: 'Ya apna address likho — jaise Sector 4, Kopar Khairane',
+    addressPlaceholder: 'Jaise Sector 4, Kopar Khairane',
     addressBtn: 'Dhundho',
     addressFoundWord: 'mila',
     addressNotFound: 'Ye area abhi list me nahi hai — aap pehle ho sakte ho.',
+    searchPlaceholder: 'Kaarigar ka naam dhundho',
+    searchEmpty: 'Is naam ka koi kaarigar is society me nahi hai',
+    sortTop: 'Sabse zyada vouch',
+    sortRecent: 'Haal hi me bulaya',
+    topPick: 'Top pick',
+    addWorker: '+ Kaarigar add karo',
+    addTitle: 'Kaarigar add karo',
+    addSub: 'Jise aapne bulaya hai aur bharosa hai',
+    nameLabel: 'Naam',
+    namePlaceholder: 'Jaise Suresh Patil',
+    nameError: 'Naam daal do',
+    phoneLabel: 'Mobile number',
+    phonePlaceholder: '10 digit',
+    phoneError: 'Sahi 10 digit ka mobile number daalo',
+    noteLabel: 'Kya achha karte hain? (optional)',
+    notePlaceholder: 'Jaise leak jaldi theek karte hain, rate sahi',
+    yearsLabel: 'Kitne saal se kaam (optional)',
+    addSave: 'Add karo',
+    addDone: 'Kaarigar add ho gaya — pehla vouch aapka hai',
     pitchHeadline:
       'Jab AC kharab hota hai, aap Google nahi kholte. Padosi se poochte ho.',
     pitchBody:
@@ -91,8 +137,8 @@ export const strings = {
   },
   hindi: {
     title: 'कारीगर',
-    themeLight: 'लाइट',
-    themeDark: 'डार्क',
+    themeLight: 'लाइट मोड करो',
+    themeDark: 'डार्क मोड करो',
     tagline: 'वो कारीगर जिसे आपके पड़ोसी बुला चुके हैं',
     society: 'आपकी सोसाइटी',
     whatWork: 'क्या काम है?',
@@ -101,7 +147,7 @@ export const strings = {
     vouch: 'मैंने बुलाया था',
     neighbours: 'पड़ोसियों ने बुलाया है',
     morePrefix: 'और',
-    moreSuffix: 'और',
+    moreSuffix: 'लोग',
     lastCall: 'आखिरी कॉल',
     years: 'साल से',
     empty: 'इस सोसाइटी में अभी कोई कारीगर नहीं है',
@@ -109,22 +155,45 @@ export const strings = {
     modalTitle: 'आपने इन्हें बुलाया था?',
     flatLabel: 'आपका फ्लैट नंबर',
     flatError: 'फ्लैट नंबर डालो',
+    alreadyVouched: 'इस फ्लैट से पहले ही वाउच हो चुका है',
     confirm: 'हाँ, मैंने बुलाया था',
     cancel: 'रहने दो',
+    close: 'बंद करो',
     countWord: 'कारीगर',
     noCount: 'अभी कोई नहीं',
     flatPlaceholder: 'जैसे B-402',
     whatsapp: 'WhatsApp',
     whatsappReady: 'WhatsApp खुल रहा है — मैसेज तैयार है, बस भेजो दबाओ',
-    locateBtn: 'मेरी लोकेशन से ढूंढो',
+    vouchDone: 'शुक्रिया! आपका वाउच जुड़ गया',
+    locateBtn: 'मेरी लोकेशन',
     locateBusy: 'ढूंढ रहे हैं...',
     locateError: 'लोकेशन नहीं मिली — लिस्ट से चुन लो',
     kmAway: 'किमी दूर',
+    addressToggle: 'पते से ढूंढो',
     addressLabel: 'आपका पता',
-    addressPlaceholder: 'या अपना पता लिखो — जैसे सेक्टर 4, कोपर खैरणे',
+    addressPlaceholder: 'जैसे सेक्टर 4, कोपर खैरणे',
     addressBtn: 'ढूंढो',
     addressFoundWord: 'मिला',
     addressNotFound: 'ये एरिया अभी लिस्ट में नहीं है — आप पहले हो सकते हो।',
+    searchPlaceholder: 'कारीगर का नाम ढूंढो',
+    searchEmpty: 'इस नाम का कोई कारीगर इस सोसाइटी में नहीं है',
+    sortTop: 'सबसे ज़्यादा वाउच',
+    sortRecent: 'हाल ही में बुलाया',
+    topPick: 'टॉप पिक',
+    addWorker: '+ कारीगर जोड़ो',
+    addTitle: 'कारीगर जोड़ो',
+    addSub: 'जिसे आपने बुलाया है और भरोसा है',
+    nameLabel: 'नाम',
+    namePlaceholder: 'जैसे सुरेश पाटिल',
+    nameError: 'नाम डालो',
+    phoneLabel: 'मोबाइल नंबर',
+    phonePlaceholder: '10 अंक',
+    phoneError: 'सही 10 अंक का मोबाइल नंबर डालो',
+    noteLabel: 'क्या अच्छा करते हैं? (वैकल्पिक)',
+    notePlaceholder: 'जैसे लीक जल्दी ठीक करते हैं, रेट सही',
+    yearsLabel: 'कितने साल से काम (वैकल्पिक)',
+    addSave: 'जोड़ो',
+    addDone: 'कारीगर जुड़ गया — पहला वाउच आपका है',
     pitchHeadline:
       'जब एसी खराब होता है, आप गूगल नहीं खोलते। पड़ोसी से पूछते हो।',
     pitchBody:
@@ -134,6 +203,39 @@ export const strings = {
     pitchSocieties: 'लाइव सोसाइटी',
     pitchTeam: 'Team CoDeOn',
   },
+}
+
+// "How long ago" in the chosen language, from a whole number of days.
+export function timeAgo(days, lang) {
+  const d = Math.max(0, Math.round(Number(days) || 0))
+  const weeks = Math.round(d / 7)
+  const months = Math.round(d / 30)
+
+  if (lang === 'en') {
+    if (d === 0) return 'today'
+    if (d === 1) return 'yesterday'
+    if (d < 7) return `${d} days ago`
+    if (d < 30) return weeks === 1 ? '1 week ago' : `${weeks} weeks ago`
+    return months === 1 ? '1 month ago' : `${months} months ago`
+  }
+
+  if (lang === 'hindi') {
+    if (d === 0) return 'आज'
+    if (d === 1) return 'कल'
+    if (d < 7) return `${d} दिन पहले`
+    if (d < 30) return weeks === 1 ? '1 हफ़्ता पहले' : `${weeks} हफ़्ते पहले`
+    return months === 1 ? '1 महीना पहले' : `${months} महीने पहले`
+  }
+
+  if (d === 0) return 'aaj'
+  if (d === 1) return 'kal'
+  if (d < 7) return `${d} din pehle`
+  if (d < 30) return weeks === 1 ? '1 hafta pehle' : `${weeks} hafte pehle`
+  return months === 1 ? '1 mahina pehle' : `${months} mahine pehle`
+}
+
+export function categoryLabel(category, lang) {
+  return lang === 'hindi' ? category.hindi : category.name
 }
 
 export function whatsappMessage({ worker, society, category }) {

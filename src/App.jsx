@@ -1,53 +1,67 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Home from './components/Home.jsx'
 import WorkerList from './components/WorkerList.jsx'
 import VouchModal from './components/VouchModal.jsx'
+import AddWorkerModal from './components/AddWorkerModal.jsx'
 import { strings } from './strings.js'
-import { workers as baseWorkers } from './data.js'
+import { categories, societies, workers as baseWorkers } from './data.js'
 
 const LANG_KEY = 'kaarigar-lang'
 const THEME_KEY = 'kaarigar-theme'
 const STORAGE_KEY = 'kaarigar-vouches'
+const ADDED_KEY = 'kaarigar-added-workers'
+
+function readStore(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function writeStore(key, value) {
+  try {
+    localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value))
+  } catch {
+    // storage unavailable — fall back silently
+  }
+}
 
 function readTheme() {
   try {
-    const raw = localStorage.getItem(THEME_KEY)
-    return raw === 'dark' ? 'dark' : 'light'
+    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'
   } catch {
     return 'light'
   }
 }
 
-function writeTheme(theme) {
+function readLang() {
   try {
-    localStorage.setItem(THEME_KEY, theme)
+    const raw = localStorage.getItem(LANG_KEY)
+    if (raw === 'en' || raw === 'hindi' || raw === 'hinglish') return raw
   } catch {
-    // storage unavailable — fall back silently
+    // ignore
   }
+  return 'hinglish'
 }
 
-function readVouches() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') return {}
-    return parsed
-  } catch {
-    return {}
-  }
+function readAddedWorkers() {
+  const list = readStore(ADDED_KEY, [])
+  return Array.isArray(list)
+    ? list.filter((w) => w && typeof w.id === 'string' && typeof w.name === 'string')
+    : []
 }
 
-function writeVouches(vouches) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(vouches))
-  } catch {
-    // storage unavailable — fall back silently
-  }
+// "b 402" / "B-402" / "b402" all count as the same flat.
+function normalizeFlat(flat) {
+  return String(flat).toUpperCase().replace(/[^A-Z0-9]/g, '')
 }
 
-function mergeWorkers(vouches) {
-  return baseWorkers.map((worker) => {
+function mergeWorkers(vouches, added) {
+  return [...baseWorkers, ...added].map((worker) => {
     const entry = vouches[worker.id]
     if (!entry) return worker
     const addedCount = Number(entry.addedCount) || 0
@@ -56,6 +70,7 @@ function mergeWorkers(vouches) {
       ...worker,
       vouchCount: worker.vouchCount + addedCount,
       vouchedBy: [...addedFlats, ...worker.vouchedBy],
+      lastCalledDays: addedCount > 0 ? 0 : worker.lastCalledDays,
     }
   })
 }
@@ -79,7 +94,7 @@ function useIsDesktop() {
 function ChainMotif() {
   return (
     <svg
-      className="my-8 block h-5 w-[360px] text-amber"
+      className="my-8 block h-5 w-[360px] max-w-full text-amber"
       role="presentation"
       aria-hidden="true"
     >
@@ -102,16 +117,18 @@ function ChainMotif() {
 
 function PitchPanel({ t }) {
   return (
-    <aside className="pitch-panel flex flex-col justify-center bg-ink px-20 py-20">
-      <h1 className="text-[56px] font-semibold text-paper">{t.title}</h1>
+    <aside className="pitch-panel flex flex-col justify-center bg-ink px-12 py-16 xl:px-20">
+      <h1 className="text-[48px] font-semibold text-paper xl:text-[56px]">
+        {t.title}
+      </h1>
 
       <ChainMotif />
 
-      <h2 className="max-w-[520px] text-[40px] font-semibold text-paper">
+      <h2 className="max-w-[520px] text-[32px] font-semibold leading-tight text-paper xl:text-[40px]">
         {t.pitchHeadline}
       </h2>
 
-      <p className="mt-8 max-w-[520px] text-[20px] leading-[1.5] text-[#C9CEE4]">
+      <p className="mt-8 max-w-[520px] text-[18px] leading-[1.5] text-[#C9CEE4] xl:text-[20px]">
         {t.pitchBody}
       </p>
 
@@ -125,7 +142,9 @@ function PitchPanel({ t }) {
           <p className="text-[15px] text-[#8C93B5]">{t.pitchApp}</p>
         </div>
         <div>
-          <p className="text-[32px] font-semibold text-amber">3</p>
+          <p className="text-[32px] font-semibold text-amber">
+            {societies.length}
+          </p>
           <p className="text-[15px] text-[#8C93B5]">{t.pitchSocieties}</p>
         </div>
       </div>
@@ -135,35 +154,22 @@ function PitchPanel({ t }) {
   )
 }
 
-function readLang() {
-  try {
-    const raw = localStorage.getItem(LANG_KEY)
-    if (raw === 'en' || raw === 'hindi' || raw === 'hinglish') return raw
-    return 'hinglish'
-  } catch {
-    return 'hinglish'
-  }
-}
-
-function writeLang(lang) {
-  try {
-    localStorage.setItem(LANG_KEY, lang)
-  } catch {
-    // storage unavailable — fall back silently
-  }
-}
-
 export default function App() {
   const [screen, setScreen] = useState('home')
   const [societyId, setSocietyId] = useState('s1')
   const [categoryId, setCategoryId] = useState(null)
   const [lang, setLang] = useState(readLang)
   const [theme, setTheme] = useState(readTheme)
-  const [workers, setWorkers] = useState(() => mergeWorkers(readVouches()))
+  const [vouches, setVouches] = useState(() => readStore(STORAGE_KEY, {}))
+  const [addedWorkers, setAddedWorkers] = useState(readAddedWorkers)
   const [vouchWorker, setVouchWorker] = useState(null)
+  const [addOpen, setAddOpen] = useState(false)
   const [flashWorkerId, setFlashWorkerId] = useState(null)
-  const [whatsAppNonce, setWhatsAppNonce] = useState(0)
+  const [toast, setToast] = useState(null)
+  const scrollRef = useRef(null)
   const isDesktop = useIsDesktop()
+
+  const workers = mergeWorkers(vouches, addedWorkers)
 
   useEffect(() => {
     if (!flashWorkerId) return undefined
@@ -176,10 +182,25 @@ export default function App() {
   }, [theme])
 
   useEffect(() => {
-    if (whatsAppNonce === 0) return undefined
-    const timer = setTimeout(() => setWhatsAppNonce(0), 4000)
+    document.documentElement.lang = lang === 'hindi' ? 'hi' : 'en'
+  }, [lang])
+
+  useEffect(() => {
+    if (!toast) return undefined
+    const timer = setTimeout(() => setToast(null), 4000)
     return () => clearTimeout(timer)
-  }, [whatsAppNonce])
+  }, [toast])
+
+  // Every screen change starts at the top — both the page (mobile) and the
+  // phone frame's own scroller (desktop).
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    if (scrollRef.current) scrollRef.current.scrollTop = 0
+  }, [screen, categoryId])
+
+  const showToast = useCallback((message) => {
+    setToast({ message, id: Date.now() })
+  }, [])
 
   function handleCategorySelect(id) {
     setCategoryId(id)
@@ -188,38 +209,63 @@ export default function App() {
 
   function handleLangChange(next) {
     setLang(next)
-    writeLang(next)
+    writeStore(LANG_KEY, next)
   }
 
   function handleThemeToggle() {
     const next = theme === 'dark' ? 'light' : 'dark'
     setTheme(next)
-    writeTheme(next)
+    writeStore(THEME_KEY, next)
   }
 
-  function handleWhatsAppClick() {
-    setWhatsAppNonce((nonce) => nonce + 1)
-  }
-
+  // Returns an error key for the modal, or nothing on success.
   function handleVouchConfirm(worker, flat) {
-    const current = readVouches()
-    const entry = current[worker.id]
-    const addedCount = entry ? Number(entry.addedCount) || 0 : 0
-    const addedFlats =
-      entry && Array.isArray(entry.addedFlats) ? entry.addedFlats : []
+    const current = workers.find((w) => w.id === worker.id) ?? worker
+    const key = normalizeFlat(flat)
+    if (current.vouchedBy.some((f) => normalizeFlat(f) === key)) {
+      return 'alreadyVouched'
+    }
 
+    const display = flat.toUpperCase()
+    const entry = vouches[worker.id]
     const next = {
-      ...current,
+      ...vouches,
       [worker.id]: {
-        addedCount: addedCount + 1,
-        addedFlats: [flat, ...addedFlats],
+        addedCount: (entry ? Number(entry.addedCount) || 0 : 0) + 1,
+        addedFlats: [
+          display,
+          ...(entry && Array.isArray(entry.addedFlats) ? entry.addedFlats : []),
+        ],
       },
     }
 
-    writeVouches(next)
-    setWorkers(mergeWorkers(next))
+    writeStore(STORAGE_KEY, next)
+    setVouches(next)
     setVouchWorker(null)
     setFlashWorkerId(worker.id)
+    showToast(strings[lang].vouchDone)
+    return undefined
+  }
+
+  function handleAddWorker({ name, phone, note, yearsActive, flat }) {
+    const worker = {
+      id: 'u' + Date.now().toString(36),
+      name,
+      categoryId,
+      societyId,
+      phone,
+      vouchCount: 1,
+      vouchedBy: [flat.toUpperCase()],
+      yearsActive,
+      lastCalledDays: 0,
+      note,
+    }
+    const next = [...addedWorkers, worker]
+    writeStore(ADDED_KEY, next)
+    setAddedWorkers(next)
+    setAddOpen(false)
+    setFlashWorkerId(worker.id)
+    showToast(strings[lang].addDone)
   }
 
   const screens = (
@@ -227,6 +273,7 @@ export default function App() {
       {screen === 'home' && (
         <Home
           societyId={societyId}
+          workers={workers}
           onSocietyChange={setSocietyId}
           onCategorySelect={handleCategorySelect}
           lang={lang}
@@ -245,35 +292,50 @@ export default function App() {
           lang={lang}
           onBack={() => setScreen('home')}
           onVouchClick={setVouchWorker}
-          onWhatsAppClick={handleWhatsAppClick}
+          onWhatsAppClick={() => showToast(strings[lang].whatsappReady)}
+          onAddClick={() => setAddOpen(true)}
         />
       )}
+    </>
+  )
 
+  const overlays = (
+    <>
       <VouchModal
         worker={vouchWorker}
         lang={lang}
         onClose={() => setVouchWorker(null)}
         onConfirm={handleVouchConfirm}
       />
-    </>
-  )
 
-  const whatsAppBar = whatsAppNonce > 0 && (
-    <div
-      key={whatsAppNonce}
-      className="animate-toast-fade fixed inset-x-0 z-50 mx-4 rounded-[12px] bg-ink px-3.5 py-3.5 text-[14px] text-paper"
-      style={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
-      role="status"
-    >
-      {strings[lang].whatsappReady}
-    </div>
+      <AddWorkerModal
+        open={addOpen}
+        category={categories.find((c) => c.id === categoryId)}
+        society={societies.find((s) => s.id === societyId)}
+        lang={lang}
+        onClose={() => setAddOpen(false)}
+        onSave={handleAddWorker}
+      />
+
+      {toast && (
+        <div
+          key={toast.id}
+          className="animate-toast-fade pointer-events-none fixed inset-x-0 z-[60] mx-4 flex items-center gap-2 rounded-[12px] bg-ink px-4 py-3.5 text-[14px] text-paper shadow-lg"
+          style={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
+          role="status"
+        >
+          <span aria-hidden="true">✓</span>
+          {toast.message}
+        </div>
+      )}
+    </>
   )
 
   if (!isDesktop) {
     return (
       <>
         {screens}
-        {whatsAppBar}
+        {overlays}
       </>
     )
   }
@@ -281,10 +343,14 @@ export default function App() {
   return (
     <div className="app-shell">
       <PitchPanel t={strings[lang]} />
-      <div className="flex items-center justify-center bg-paper">
-        <div className="app-frame">{screens}</div>
+      <div className="flex items-center justify-center bg-paper p-6">
+        <div className="app-frame">
+          <div ref={scrollRef} className="app-scroll">
+            {screens}
+          </div>
+          {overlays}
+        </div>
       </div>
-      {whatsAppBar}
     </div>
   )
 }

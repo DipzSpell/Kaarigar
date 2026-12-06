@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { strings } from '../strings.js'
+import BottomSheet, { Field, inputClass } from './BottomSheet.jsx'
 
 export default function VouchModal({
   worker,
@@ -9,11 +10,11 @@ export default function VouchModal({
 }) {
   const t = strings[lang]
   const [flat, setFlat] = useState('')
-  const [error, setError] = useState(false)
+  const [error, setError] = useState(null)
 
   useEffect(() => {
     setFlat('')
-    setError(false)
+    setError(null)
   }, [worker])
 
   if (!worker) return null
@@ -22,61 +23,53 @@ export default function VouchModal({
     event.preventDefault()
     const trimmed = flat.trim()
     if (!trimmed) {
-      setError(true)
+      setError(t.flatError)
       return
     }
-    onConfirm(worker, trimmed)
+    // onConfirm returns an error key when the vouch is rejected.
+    const result = onConfirm(worker, trimmed)
+    if (result) setError(t[result])
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end"
-      style={{ backgroundColor: 'rgba(34,40,77,0.45)' }}
-      onClick={onClose}
+    <BottomSheet
+      title={t.modalTitle}
+      subtitle={worker.name}
+      closeLabel={t.close}
+      onClose={onClose}
     >
-      <div
-        className="animate-vouch-slide-up w-full rounded-t-[20px] bg-card p-5"
-        style={{ paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))' }}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <h2 className="text-[20px] font-semibold text-ink">{t.modalTitle}</h2>
-        <p className="mt-1 text-[15px] text-inksoft">{worker.name}</p>
-
-        <form className="mt-5" onSubmit={handleSubmit}>
-          <label htmlFor="flat" className="mb-1.5 block text-[13px] text-inksoft">
-            {t.flatLabel}
-          </label>
+      <form onSubmit={handleSubmit} noValidate>
+        <Field id="flat" label={t.flatLabel} error={error}>
           <input
             id="flat"
             autoFocus
+            autoComplete="off"
             value={flat}
             onChange={(event) => {
               setFlat(event.target.value)
-              if (error) setError(false)
+              if (error) setError(null)
             }}
             placeholder={t.flatPlaceholder}
-            className="h-12 w-full rounded-card border border-line px-3.5 text-[15px] text-ink"
+            aria-invalid={Boolean(error)}
+            className={inputClass}
           />
-          {error && (
-            <p className="mt-1.5 text-[13px] text-red-600">{t.flatError}</p>
-          )}
-
-          <button
-            type="submit"
-            className="press app-on-amber mt-4 flex h-12 w-full items-center justify-center rounded-[12px] bg-amber text-[15px] font-semibold text-ink transition-colors active:bg-amberdeep"
-          >
-            {t.confirm}
-          </button>
-        </form>
+        </Field>
 
         <button
-          type="button"
-          onClick={onClose}
-          className="press flex h-12 w-full items-center justify-center text-[15px] text-inksoft transition-colors active:text-ink"
+          type="submit"
+          className="press app-on-amber mt-5 flex h-12 w-full items-center justify-center rounded-[12px] bg-amber text-[15px] font-semibold text-ink transition-colors active:bg-amberdeep"
         >
-          {t.cancel}
+          {t.confirm}
         </button>
-      </div>
-    </div>
+      </form>
+
+      <button
+        type="button"
+        onClick={onClose}
+        className="press mt-1 flex h-12 w-full items-center justify-center text-[15px] text-inksoft transition-colors active:text-ink"
+      >
+        {t.cancel}
+      </button>
+    </BottomSheet>
   )
 }

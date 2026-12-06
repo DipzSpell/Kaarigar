@@ -18,6 +18,9 @@
   --ambertint: 253 243 226;
   --line: 227 229 238;
   --whatsapp: 37 211 102;
+  --amberflash: 251 227 188;
+  --danger: 200 40 40;
+  --backdrop: 34 40 77;
 }
 
 :root[data-theme='dark'] {
@@ -30,6 +33,13 @@
   --ambertint: 58 46 26;
   --line: 46 51 87;
   --whatsapp: 37 211 102;
+  --amberflash: 96 72 34;
+  --danger: 255 128 128;
+  --backdrop: 0 0 0;
+}
+
+.sheet-backdrop {
+  background-color: rgb(var(--backdrop) / 0.5);
 }
 
 /* Elements that must resist theming, by pinning the variables they read. */
@@ -73,14 +83,27 @@ body {
     min-height: 100vh;
   }
 
+  /* The frame is the phone. `transform` makes it the containing block for
+     fixed children, so modals and toasts stay inside it. The inner
+     .app-scroll does the scrolling, so those overlays don't scroll away. */
   .app-frame {
+    position: relative;
     width: 400px;
-    height: 820px;
-    min-height: 0;
-    overflow-y: auto;
-    @apply border border-line bg-card;
+    height: min(820px, calc(100vh - 48px));
+    overflow: hidden;
+    /* clip, unlike hidden, can't be scrolled by focus() — so autofocusing
+       an input in a sheet can't shift the whole frame. */
+    overflow: clip;
+    transform: translateZ(0);
+    @apply border border-line bg-paper;
     border-radius: 36px;
     box-shadow: 0 24px 70px rgba(34, 40, 77, 0.14);
+  }
+
+  .app-scroll {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
@@ -127,13 +150,13 @@ body {
 
 @keyframes vouch-flash-block {
   0% {
-    background-color: #fdf3e2;
+    background-color: rgb(var(--ambertint));
   }
   50% {
-    background-color: #fbe3bc;
+    background-color: rgb(var(--amberflash));
   }
   100% {
-    background-color: #fdf3e2;
+    background-color: rgb(var(--ambertint));
   }
 }
 
@@ -207,6 +230,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-vouch-slide-up,
+  .animate-toast-fade {
+    animation: none;
+  }
+
   .press,
   .press:active {
     transform: none;
