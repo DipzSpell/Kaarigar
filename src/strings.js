@@ -1,3 +1,5 @@
+import { onboardStrings } from './strings-onboard.js'
+
 export const strings = {
   en: {
     title: 'Kaarigar',
@@ -429,6 +431,8 @@ export const strings = {
     pitchTeam: 'Team CoDeOn',
   },
 }
+
+for (const lang of Object.keys(strings)) Object.assign(strings[lang], onboardStrings[lang])
 
 // "How long ago" in the chosen language, from a whole number of days.
 export function timeAgo(days, lang) {

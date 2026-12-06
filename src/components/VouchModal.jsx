@@ -5,6 +5,7 @@ import BottomSheet, { Field, inputClass } from './BottomSheet.jsx'
 export default function VouchModal({
   worker,
   lang = 'hinglish',
+  fixedFlat,
   onClose,
   onConfirm,
 }) {
@@ -14,10 +15,10 @@ export default function VouchModal({
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    setFlat('')
+    setFlat(fixedFlat ?? '')
     setReview('')
     setError(null)
-  }, [worker])
+  }, [worker, fixedFlat])
 
   if (!worker) return null
 
@@ -41,21 +42,36 @@ export default function VouchModal({
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} noValidate>
-        <Field id="flat" label={t.flatLabel} error={error}>
-          <input
-            id="flat"
-            autoFocus
-            autoComplete="off"
-            value={flat}
-            onChange={(event) => {
-              setFlat(event.target.value)
-              if (error) setError(null)
-            }}
-            placeholder={t.flatPlaceholder}
-            aria-invalid={Boolean(error)}
-            className={inputClass}
-          />
-        </Field>
+        {fixedFlat ? (
+          <div className="mt-4">
+            <p className="mb-1.5 text-[13px] text-inksoft">{t.flatLabel}</p>
+            <div className="flex h-12 items-center justify-between rounded-[14px] bg-paper px-3.5">
+              <span className="text-[16px] font-semibold text-ink">{fixedFlat}</span>
+              <span className="text-[12px] text-verified">✓ {t.flatFromAccount}</span>
+            </div>
+            {error && (
+              <p className="mt-1.5 text-[13px] text-danger" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        ) : (
+          <Field id="flat" label={t.flatLabel} error={error}>
+            <input
+              id="flat"
+              autoFocus
+              autoComplete="off"
+              value={flat}
+              onChange={(event) => {
+                setFlat(event.target.value)
+                if (error) setError(null)
+              }}
+              placeholder={t.flatPlaceholder}
+              aria-invalid={Boolean(error)}
+              className={inputClass}
+            />
+          </Field>
+        )}
 
         <Field id="review" label={t.reviewLabel}>
           <input
@@ -65,6 +81,7 @@ export default function VouchModal({
             value={review}
             onChange={(event) => setReview(event.target.value)}
             placeholder={t.reviewPlaceholder}
+            autoFocus={Boolean(fixedFlat)}
             className={inputClass}
           />
         </Field>

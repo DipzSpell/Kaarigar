@@ -3,6 +3,7 @@ import { societies } from '../data.js'
 import { strings } from '../strings.js'
 import BottomSheet from './BottomSheet.jsx'
 import { Icon, Link } from './ui.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 
 export const LANGS = [
   { id: 'en', label: 'EN' },
@@ -71,6 +72,37 @@ export function LocationButton({ society, onClick, compact = false }) {
   )
 }
 
+// Logged in: initials chip to Account. Logged out: a Login button.
+export function UserButton({ user, t, compact = false }) {
+  if (!user) {
+    return (
+      <Link
+        to="/login"
+        className={`press app-on-amber flex shrink-0 items-center justify-center rounded-full bg-amber font-semibold text-ink ${
+          compact ? 'h-10 px-4 text-[14px]' : 'h-10 px-5 text-[14px]'
+        }`}
+      >
+        {t.login}
+      </Link>
+    )
+  }
+  return (
+    <Link
+      to={user.role === 'kaarigar' ? '/partner' : '/account'}
+      title={user.name}
+      aria-label={user.name}
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-[14px] font-semibold text-paper"
+    >
+      {user.name
+        .split(/\s+/)
+        .map((p) => p[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase()}
+    </Link>
+  )
+}
+
 const TABS = [
   { to: '/', route: 'home', icon: Icon.Home, key: 'navHome' },
   { to: '/search', route: 'search', icon: Icon.Search, key: 'navSearch' },
@@ -78,7 +110,7 @@ const TABS = [
   { to: '/account', route: 'account', icon: Icon.User, key: 'navAccount' },
 ]
 
-export function DesktopNav({ route, lang, onLangChange, theme, onThemeToggle, society, onSocietyClick, savedCount }) {
+export function DesktopNav({ route, lang, onLangChange, theme, onThemeToggle, society, onSocietyClick, savedCount, user }) {
   const t = strings[lang]
   return (
     <header className="sticky top-0 z-40 hidden border-b border-line bg-card/95 backdrop-blur md:block">
@@ -125,15 +157,12 @@ export function DesktopNav({ route, lang, onLangChange, theme, onThemeToggle, so
         </nav>
 
         <LangSwitch lang={lang} onLangChange={onLangChange} className="hidden shrink-0 lg:flex" />
-        <button
-          type="button"
-          onClick={onThemeToggle}
-          aria-label={theme === 'dark' ? t.themeLight : t.themeDark}
-          title={theme === 'dark' ? t.themeLight : t.themeDark}
-          className="press flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-card text-inksoft hover:text-ink"
-        >
-          {theme === 'dark' ? <Icon.Sun className="h-5 w-5" /> : <Icon.Moon className="h-5 w-5" />}
-        </button>
+        <ThemeToggle
+          theme={theme}
+          onToggle={onThemeToggle}
+          labels={{ toLight: t.themeLight, toDark: t.themeDark, name: t.themeLabel }}
+        />
+        <UserButton user={user} t={t} />
       </div>
     </header>
   )

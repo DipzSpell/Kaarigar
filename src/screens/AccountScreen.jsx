@@ -1,7 +1,9 @@
 import { societies } from '../data.js'
 import { strings } from '../strings.js'
 import { LangSwitch } from '../components/Nav.jsx'
-import { Icon } from '../components/ui.jsx'
+import { Avatar, Icon, Link, Pill } from '../components/ui.jsx'
+import { maskPhone } from '../accounts.js'
+import ThemeToggle from '../components/ThemeToggle.jsx'
 import { TabHeader } from './SavedScreen.jsx'
 
 function Row({ children, className = '' }) {
@@ -10,16 +12,75 @@ function Row({ children, className = '' }) {
   )
 }
 
-export default function AccountScreen({ lang, onLangChange, theme, onThemeToggle, society, workers, onSocietyClick }) {
+export default function AccountScreen({ lang, onLangChange, theme, onThemeToggle, society, workers, user, onLogout, onSocietyClick }) {
   const t = strings[lang]
   const totalVouches = workers.reduce((sum, w) => sum + w.vouchCount, 0)
-  const dark = theme === 'dark'
 
   return (
     <>
       <TabHeader title={t.navAccount} />
       <div className="mx-auto grid max-w-6xl gap-5 px-4 pb-10 pt-4 md:grid-cols-2 md:px-8">
         <div className="flex flex-col gap-5">
+          {/* Profile */}
+          <section className="rounded-2xl border border-line bg-card p-4 shadow-card">
+            {user ? (
+              <div className="flex items-center gap-3.5">
+                <Avatar name={user.name} size={56} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[17px] font-semibold text-ink">{user.name}</p>
+                  <p className="text-[13px] text-inksoft">
+                    +91 {maskPhone(user.phone)}
+                    {user.flat && ` · ${user.flat}, ${societies.find((s) => s.id === user.societyId)?.name ?? ''}`}
+                  </p>
+                  <Pill tone={user.role === 'kaarigar' ? 'amber' : 'green'} className="mt-1.5">
+                    {user.role === 'kaarigar' ? t.kaarigarBadge : t.residentBadge} · ✓ {t.phoneVerified}
+                  </Pill>
+                </div>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="press h-10 shrink-0 rounded-full border border-line px-4 text-[13px] font-semibold text-inksoft hover:text-danger"
+                >
+                  {t.logout}
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-paper text-inksoft">
+                  <Icon.User className="h-7 w-7" />
+                </span>
+                <p className="min-w-0 flex-1 text-[14px] text-inksoft">{t.authSub}</p>
+                <Link
+                  to="/login"
+                  className="press app-on-amber flex h-11 shrink-0 items-center rounded-xl bg-amber px-5 text-[15px] font-semibold text-ink"
+                >
+                  {t.login}
+                </Link>
+              </div>
+            )}
+          </section>
+
+          {/* Kaarigar + team links */}
+          <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
+            <Link to="/partner" className="flex items-center gap-3 border-b border-line p-4 hover:bg-paper">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ambertint text-[20px]" aria-hidden="true">🧰</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold text-ink">
+                  {user?.role === 'kaarigar' ? t.statusTitle : t.partnerTitle}
+                </span>
+                <span className="block truncate text-[13px] text-inksoft">{t.benefit1}</span>
+              </span>
+              <Icon.ChevronRight className="h-5 w-5 shrink-0 text-inksoft" />
+            </Link>
+            <Link to="/team" className="flex items-center gap-3 p-4 hover:bg-paper">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-paper text-inksoft">
+                <Icon.Shield className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1 text-[15px] font-semibold text-ink">{t.teamPanel}</span>
+              <Icon.ChevronRight className="h-5 w-5 shrink-0 text-inksoft" />
+            </Link>
+          </section>
+
           {/* Society */}
           <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
             <button type="button" onClick={onSocietyClick} className="press flex w-full items-center gap-3 p-4 text-left hover:bg-paper">
@@ -45,23 +106,16 @@ export default function AccountScreen({ lang, onLangChange, theme, onThemeToggle
               <LangSwitch lang={lang} onLangChange={onLangChange} />
             </Row>
             <Row className="justify-between">
-              <label htmlFor="dark-switch" className="text-[15px] text-ink">
+              <span id="dark-label" className="text-[15px] text-ink">
                 {t.themeLabel}
-              </label>
-              <button
-                id="dark-switch"
-                type="button"
-                role="switch"
-                aria-checked={dark}
-                onClick={onThemeToggle}
-                className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${dark ? 'bg-amber' : 'bg-line'}`}
-              >
-                <span
-                  className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-transform ${
-                    dark ? 'translate-x-7' : 'translate-x-1'
-                  }`}
-                />
-              </button>
+              </span>
+              <ThemeToggle
+                variant="switch"
+                size={34}
+                theme={theme}
+                onToggle={onThemeToggle}
+                labels={{ toLight: t.themeLight, toDark: t.themeDark, name: t.themeLabel }}
+              />
             </Row>
           </section>
         </div>

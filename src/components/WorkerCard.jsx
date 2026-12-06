@@ -35,7 +35,7 @@ export default function WorkerCard({
         className="flex flex-1 gap-3.5 rounded-xl pr-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
         aria-label={`${worker.name} — ${t.viewProfile}`}
       >
-        <Avatar name={worker.name} size={56} />
+        <Avatar name={worker.name} size={56} photoId={worker.photoId} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <h3 className="truncate text-[17px] font-semibold leading-tight text-ink">

@@ -9,15 +9,27 @@ import WorkerScreen from './screens/WorkerScreen.jsx'
 import SearchScreen from './screens/SearchScreen.jsx'
 import SavedScreen from './screens/SavedScreen.jsx'
 import AccountScreen from './screens/AccountScreen.jsx'
+import LoginScreen from './screens/LoginScreen.jsx'
+import PartnerScreen from './screens/PartnerScreen.jsx'
+import ApplyScreen from './screens/ApplyScreen.jsx'
+import TeamScreen from './screens/TeamScreen.jsx'
 import { strings } from './strings.js'
 import { categories, societies, workers as baseWorkers } from './data.js'
-import { useRoute } from './router.js'
+import { navigate, useRoute } from './router.js'
+import {
+  currentUser,
+  listingsFromApplications,
+  logout,
+  referralsFor,
+  submitReferral,
+  updateApplication,
+  useAccountStore,
+} from './accounts.js'
 import {
   loadLocal,
   loadRemote,
   pushReport,
   pushVouch,
-  pushWorker,
   saveLocal,
 } from './store.js'
 
@@ -43,6 +55,10 @@ function writePref(key, value) {
   }
 }
 
+function systemTheme() {
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
 // "b 402" / "B-402" / "b402" all count as the same flat.
 export function normalizeFlat(flat) {
   return String(flat).toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -54,8 +70,8 @@ function daysSince(at) {
 
 // Seed workers + neighbour-added workers, with every vouch, review and
 // report folded in.
-function buildWorkers({ vouches, added, reports }) {
-  return [...baseWorkers, ...added].map((worker) => {
+function buildWorkers({ vouches, added, reports }, listings = []) {
+  return [...baseWorkers, ...added, ...listings].map((worker) => {
     const mine = vouches
       .filter((v) => v.workerId === worker.id)
       .sort((a, b) => b.at - a.at)
@@ -94,14 +110,18 @@ function topPickIds(workers) {
 
 export default function App() {
   const route = useRoute()
+  const store = useAccountStore()
+  const user = currentUser(store)
+  const resident = user?.role === 'resident' ? user : null
   const [societyId, setSocietyId] = useState(() =>
     readPref(SOCIETY_KEY, societies.map((s) => s.id), societies[0].id),
   )
   const [lang, setLang] = useState(() =>
     readPref(LANG_KEY, ['en', 'hinglish', 'hindi'], 'hinglish'),
   )
-  const [theme, setTheme] = useState(() =>
-    readPref(THEME_KEY, ['light', 'dark'], 'light'),
+  // Saved choice wins; otherwise follow the phone/computer's own setting.
+  const [theme, setTheme] = useState(
+    () => readPref(THEME_KEY, ['light', 'dark'], null) ?? systemTheme(),
   )
   const [data, setData] = useState(loadLocal)
   const [vouchWorker, setVouchWorker] = useState(null)
@@ -112,7 +132,8 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const t = strings[lang]
 
-  const workers = buildWorkers(data)
+  const listings = listingsFromApplications(store.applications)
+  const workers = buildWorkers(data, listings)
   const topIds = topPickIds(workers)
   const society = societies.find((s) => s.id === societyId) ?? societies[0]
   const routeWorker = route.name === 'worker' ? workers.find((w) => w.id === route.id) : null
@@ -141,6 +162,17 @@ export default function App() {
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', theme === 'dark' ? '#1E2240' : '#FFFFFF')
   }, [theme])
+
+  // Until the user picks a theme, track system light/dark changes live.
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)')
+    const handle = (event) => {
+      if (readPref(THEME_KEY, ['light', 'dark'], null)) return
+      setTheme(event.matches ? 'dark' : 'light')
+    }
+    query.addEventListener('change', handle)
+    return () => query.removeEventListener('change', handle)
+  }, [])
 
   useEffect(() => {
     document.documentElement.lang = lang === 'hindi' ? 'hi' : 'en'
@@ -209,6 +241,45 @@ export default function App() {
     showToast(has ? t.unsave : `♥ ${t.myKaarigar}`)
   }
 
+  // Vouching, reporting and recommending need a resident account, so the
+  // flat number comes from a verified login instead of free text.
+  function requireResident(message) {
+    if (resident) return true
+    showToast(message)
+    navigate(`/login?role=resident&next=${encodeURIComponent(route.path)}`)
+    return false
+  }
+
+  function openVouch(worker) {
+    if (requireResident(t.loginToVouch)) setVouchWorker(worker)
+  }
+
+  function openReport(worker) {
+    if (requireResident(t.loginToReport)) setReportWorker(worker)
+  }
+
+  function openRecommend() {
+    if (requireResident(t.loginToRecommend)) setAddOpen(true)
+  }
+
+  // Team approved an application: residents who recommended this person
+  // become their first vouches.
+  function handleApprove(app) {
+    const referrals = referralsFor(app.phone)
+    const newVouches = referrals
+      .filter((r) => app.data.societies.includes(r.recommendedBy.societyId))
+      .map((r) => ({
+        workerId: `a-${app.id}-${r.recommendedBy.societyId}`,
+        flat: r.recommendedBy.flat,
+        review: '',
+        at: Date.now(),
+      }))
+    if (newVouches.length) update('vouches', [...data.vouches, ...newVouches])
+    referrals.forEach((r) =>
+      updateApplication(r.id, { status: 'approved' }, { status: 'approved', by: 'team', note: app.id }),
+    )
+  }
+
   // Returns an error key for the modal, or nothing on success.
   function handleVouchConfirm(worker, flat, review) {
     const current = workers.find((w) => w.id === worker.id) ?? worker
@@ -243,29 +314,18 @@ export default function App() {
     return undefined
   }
 
-  function handleAddWorker({ name, phone, note, yearsActive, flat }) {
-    const worker = {
-      id: 'u' + Date.now().toString(36),
+  function handleAddWorker({ name, phone, note, yearsActive }) {
+    if (!resident) return
+    submitReferral(resident, {
       name,
+      phone,
+      note,
+      yearsActive,
       categoryId: route.id,
       societyId,
-      phone,
-      vouchCount: 0,
-      vouchedBy: [],
-      yearsActive,
-      lastCalledDays: 0,
-      note,
-    }
-    // The person adding them is their first vouch.
-    const vouch = { workerId: worker.id, flat: flat.toUpperCase(), review: '', at: Date.now() }
-    const added = [...data.added, worker]
-    const vouches = [...data.vouches, vouch]
-    saveLocal('added', added)
-    saveLocal('vouches', vouches)
-    setData((current) => ({ ...current, added, vouches }))
-    pushWorker(worker).then(() => pushVouch(vouch))
+    })
     setAddOpen(false)
-    showToast(t.addDone)
+    showToast(t.recommendDone)
   }
 
   const common = {
@@ -286,7 +346,7 @@ export default function App() {
           key={route.id}
           {...common}
           categoryId={route.id}
-          onAddClick={() => setAddOpen(true)}
+          onAddClick={openRecommend}
         />
       )
       break
@@ -299,8 +359,8 @@ export default function App() {
           favourite={data.favourites.includes(route.id)}
           topPick={topIds.has(route.id)}
           onFavouriteToggle={toggleFavourite}
-          onVouchClick={setVouchWorker}
-          onReportClick={setReportWorker}
+          onVouchClick={openVouch}
+          onReportClick={openReport}
           onWhatsAppClick={common.onWhatsAppClick}
         />
       )
@@ -320,7 +380,49 @@ export default function App() {
           onThemeToggle={handleThemeToggle}
           society={society}
           workers={workers}
+          user={user}
+          onLogout={() => {
+            logout()
+            showToast(t.logout)
+          }}
           onSocietyClick={() => setSocietyOpen(true)}
+        />
+      )
+      break
+    case 'login':
+      screen = (
+        <LoginScreen
+          key={route.path}
+          lang={lang}
+          query={route.query}
+          defaultSocietyId={societyId}
+          onDone={showToast}
+        />
+      )
+      break
+    case 'partner':
+      screen = (
+        <PartnerScreen
+          lang={lang}
+          user={user}
+          applications={store.applications}
+          listings={listings}
+          onToast={showToast}
+        />
+      )
+      break
+    case 'apply':
+      screen = <ApplyScreen lang={lang} user={user} />
+      break
+    case 'team':
+    case 'teamApp':
+      screen = (
+        <TeamScreen
+          lang={lang}
+          store={store}
+          appId={route.name === 'teamApp' ? route.id : null}
+          onApprove={handleApprove}
+          onToast={showToast}
         />
       )
       break
@@ -330,12 +432,13 @@ export default function App() {
           {...common}
           theme={theme}
           onThemeToggle={handleThemeToggle}
+          user={user}
           onSocietyClick={() => setSocietyOpen(true)}
         />
       )
   }
 
-  const tabBar = route.name !== 'worker'
+  const tabBar = !['worker', 'apply'].includes(route.name)
 
   return (
     <div className="min-h-[100dvh] bg-paper">
@@ -348,6 +451,7 @@ export default function App() {
         society={society}
         onSocietyClick={() => setSocietyOpen(true)}
         savedCount={data.favourites.length}
+        user={user}
       />
 
       <main className={tabBar ? 'pb-20 md:pb-0' : 'md:pb-0'}>{screen}</main>
@@ -366,6 +470,7 @@ export default function App() {
       <VouchModal
         worker={vouchWorker}
         lang={lang}
+        fixedFlat={resident?.flat}
         onClose={() => setVouchWorker(null)}
         onConfirm={handleVouchConfirm}
       />
@@ -373,6 +478,7 @@ export default function App() {
       <ReportModal
         worker={reportWorker}
         lang={lang}
+        fixedFlat={resident?.flat}
         onClose={() => setReportWorker(null)}
         onConfirm={handleReport}
       />
@@ -382,6 +488,7 @@ export default function App() {
         category={categories.find((c) => c.id === route.id)}
         society={society}
         lang={lang}
+        fixedFlat={resident?.flat}
         onClose={() => setAddOpen(false)}
         onSave={handleAddWorker}
       />

@@ -1,5 +1,6 @@
 // Shared building blocks: icons, avatar, headers, tiles, worker rows.
 import { back, navigate } from '../router.js'
+import { useFile } from '../files.js'
 
 const base = {
   viewBox: '0 0 24 24',
@@ -143,7 +144,20 @@ const AVATAR_TONES = [
   'bg-[#FBE2D9] text-[#8F3B1F]',
 ]
 
-export function Avatar({ name, size = 48, className = '' }) {
+export function Avatar({ name, size = 48, className = '', photoId = null }) {
+  const photo = useFile(photoId)
+  if (photo && photo.type.startsWith('image/')) {
+    return (
+      <img
+        src={photo.url}
+        alt=""
+        width={size}
+        height={size}
+        className={`shrink-0 rounded-2xl object-cover ${className}`}
+        style={{ width: size, height: size }}
+      />
+    )
+  }
   let hash = 0
   for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
   const tone = AVATAR_TONES[hash % AVATAR_TONES.length]

@@ -2,8 +2,9 @@ import { categories } from '../data.js'
 import { categoryLabel, strings } from '../strings.js'
 import { shareText, whatsappShareUrl } from '../share.js'
 import WorkerCard from '../components/WorkerCard.jsx'
-import { LocationButton } from '../components/Nav.jsx'
+import { LocationButton, UserButton } from '../components/Nav.jsx'
 import { Icon, Link, SectionTitle } from '../components/ui.jsx'
+import ThemeToggle from '../components/ThemeToggle.jsx'
 
 function HowItWorks({ t, dark = false }) {
   return (
@@ -28,6 +29,7 @@ export default function HomeScreen({
   workers,
   favourites,
   topIds,
+  user,
   onSocietyClick,
   onFavouriteToggle,
   onWhatsAppClick,
@@ -46,14 +48,14 @@ export default function HomeScreen({
           <div className="min-w-0 flex-1">
             <LocationButton society={society} onClick={onSocietyClick} />
           </div>
-          <button
-            type="button"
-            onClick={onThemeToggle}
-            aria-label={theme === 'dark' ? t.themeLight : t.themeDark}
-            className="press flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line text-inksoft"
-          >
-            {theme === 'dark' ? <Icon.Sun className="h-5 w-5" /> : <Icon.Moon className="h-5 w-5" />}
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle
+              theme={theme}
+              onToggle={onThemeToggle}
+              labels={{ toLight: t.themeLight, toDark: t.themeDark, name: t.themeLabel }}
+            />
+            <UserButton user={user} t={t} compact />
+          </div>
         </div>
       </div>
       <div className="sticky top-0 z-30 border-b border-line bg-card px-4 pb-3 pt-2 md:hidden">
@@ -212,6 +214,23 @@ export default function HomeScreen({
           </span>
           <Icon.ChevronRight className="h-6 w-6 shrink-0" />
         </a>
+
+        {/* Kaarigar recruitment banner */}
+        {user?.role !== 'resident' && (
+          <Link
+            to="/partner"
+            className="press mt-4 flex items-center gap-4 rounded-2xl border border-line bg-card p-5 shadow-card hover:shadow-lift"
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ambertint text-[24px]" aria-hidden="true">
+              🧰
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[16px] font-semibold text-ink">{t.partnerTitle}</span>
+              <span className="block text-[13px] text-inksoft">{t.benefit1}</span>
+            </span>
+            <Icon.ChevronRight className="h-6 w-6 shrink-0 text-inksoft" />
+          </Link>
+        )}
 
         <footer className="mt-10 border-t border-line pt-6 text-center text-[13px] text-inksoft">
           <p className="font-semibold text-ink">{t.title} · {t.pitchTeam}</p>

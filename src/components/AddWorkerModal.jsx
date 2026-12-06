@@ -9,6 +9,7 @@ export default function AddWorkerModal({
   category,
   society,
   lang,
+  fixedFlat,
   onClose,
   onSave,
 }) {
@@ -34,7 +35,7 @@ export default function AddWorkerModal({
     const name = form.name.trim()
     // Accept "+91 98200 12345" style input — keep the last 10 digits.
     const digits = form.phone.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '')
-    const flat = form.flat.trim()
+    const flat = fixedFlat ?? form.flat.trim()
 
     const nextErrors = {
       name: name ? null : t.nameError,
@@ -57,12 +58,12 @@ export default function AddWorkerModal({
 
   return (
     <BottomSheet
-      title={t.addTitle}
+      title={t.recommendTitle}
       subtitle={`${category.icon} ${categoryLabel(category, lang)} · ${society.name}`}
       closeLabel={t.close}
       onClose={close}
     >
-      <p className="mt-1 text-[13px] text-inksoft">{t.addSub}</p>
+      <p className="mt-1 text-[13px] text-inksoft">{t.recommendSub}</p>
       <form onSubmit={handleSubmit} noValidate>
         <Field id="w-name" label={t.nameLabel} error={errors.name}>
           <input
@@ -118,26 +119,28 @@ export default function AddWorkerModal({
               />
             </Field>
           </div>
-          <div className="flex-1">
-            <Field id="w-flat" label={t.flatLabel} error={errors.flat}>
-              <input
-                id="w-flat"
-                autoComplete="off"
-                value={form.flat}
-                onChange={(event) => update('flat', event.target.value)}
-                placeholder={t.flatPlaceholder}
-                aria-invalid={Boolean(errors.flat)}
-                className={inputClass}
-              />
-            </Field>
-          </div>
+          {!fixedFlat && (
+            <div className="flex-1">
+              <Field id="w-flat" label={t.flatLabel} error={errors.flat}>
+                <input
+                  id="w-flat"
+                  autoComplete="off"
+                  value={form.flat}
+                  onChange={(event) => update('flat', event.target.value)}
+                  placeholder={t.flatPlaceholder}
+                  aria-invalid={Boolean(errors.flat)}
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+          )}
         </div>
 
         <button
           type="submit"
           className="press app-on-amber mt-5 flex h-12 w-full items-center justify-center rounded-[12px] bg-amber text-[15px] font-semibold text-ink active:bg-amberdeep"
         >
-          {t.addSave}
+          {t.recommendTitle}
         </button>
       </form>
       <button

@@ -90,7 +90,7 @@ export default function CategoryScreen({
               onClick={onAddClick}
               className="press app-on-amber mt-5 inline-flex h-12 items-center gap-2 rounded-xl bg-amber px-5 text-[15px] font-semibold text-ink"
             >
-              <Icon.Plus className="h-5 w-5" /> {t.addTitle}
+              <Icon.Plus className="h-5 w-5" /> {t.recommendTitle}
             </button>
           </div>
         ) : (
@@ -118,8 +118,8 @@ export default function CategoryScreen({
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ambertint">
                 <Icon.Plus className="h-6 w-6" />
               </span>
-              <span className="text-[15px] font-semibold">{t.addTitle}</span>
-              <span className="text-[13px] text-inksoft">{t.addSub}</span>
+              <span className="text-[15px] font-semibold">{t.recommendTitle}</span>
+              <span className="text-[13px] text-inksoft">{t.recommendSub}</span>
             </button>
           </div>
         )}

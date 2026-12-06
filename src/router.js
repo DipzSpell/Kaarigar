@@ -39,7 +39,11 @@ export function matchRoute(path) {
   if (parts.length === 0) return { name: 'home' }
   if (parts[0] === 'c' && parts[1]) return { name: 'category', id: parts[1] }
   if (parts[0] === 'w' && parts[1]) return { name: 'worker', id: parts[1] }
-  if (['search', 'saved', 'account'].includes(parts[0])) return { name: parts[0] }
+  if (parts[0] === 'partner' && parts[1] === 'apply') return { name: 'apply' }
+  if (parts[0] === 'team' && parts[1]) return { name: 'teamApp', id: parts[1] }
+  if (['search', 'saved', 'account', 'login', 'partner', 'team'].includes(parts[0])) {
+    return { name: parts[0] }
+  }
   return { name: 'home' }
 }
 
@@ -59,5 +63,6 @@ export function useRoute() {
     }
   }, [])
 
-  return { path, ...matchRoute(path) }
+  const query = Object.fromEntries(new URLSearchParams(path.split('?')[1] ?? ''))
+  return { path, query, ...matchRoute(path) }
 }

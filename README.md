@@ -36,7 +36,32 @@ button and shared links work on any static host:
 | `#/w/:id` | Kaarigar profile — stats, flats that called them, reviews, call / WhatsApp / vouch |
 | `#/search` | Describe a problem (type or speak) or search by name |
 | `#/saved` | My kaarigar |
-| `#/account` | Society, language, dark mode, about |
+| `#/account` | Profile, society, language, dark mode, about |
+| `#/login` | OTP login / sign up as a resident or a kaarigar |
+| `#/partner` | Kaarigar landing page, application status and own listing |
+| `#/partner/apply` | 5-step kaarigar application with document upload |
+| `#/team` | Verification team panel (PIN) — review, approve, reject |
+
+## Accounts and verification
+
+- **Residents** sign up with mobile OTP, their society and flat. Vouches and reports use the
+  flat from the account, so nobody can vouch "as" another flat.
+- **Kaarigar** sign up with OTP and apply in 5 steps: personal details (18+), work (trade,
+  societies, visit charge, days and hours, tools), documents (photo, Aadhaar front/back,
+  optional PAN, ITI/NSDC/Skill India certificate, wireman licence, police verification),
+  two resident references, and consent.
+- **Aadhaar**: the number is checked with its Verhoeff check digit and only the last 4
+  digits are kept. No bank details are collected — Kaarigar never handles payments.
+- **Team** reviews each application with a checklist (OTP, Aadhaar, photo match, both
+  references called; skill and police checks optional), then approves, asks for more info
+  or rejects with a note. Only approved kaarigar are listed.
+- **Residents can recommend** someone; that goes to the team, who invite them to apply.
+  When that kaarigar is approved, the recommending resident's flat becomes their first vouch.
+
+**Demo limits:** OTPs are shown on screen (no SMS provider), and accounts, applications and
+documents (IndexedDB) stay in the browser. For production: an SMS/OTP provider (e.g. MSG91
+or Firebase Phone Auth), DigiLocker / Aadhaar e-KYC instead of card photos, server-side
+storage with encryption, and real team logins instead of `VITE_TEAM_PIN`.
 
 ## Running locally
 

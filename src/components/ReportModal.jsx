@@ -8,7 +8,7 @@ export const REPORT_REASONS = [
   { id: 'stopped', key: 'reportStopped' },
 ]
 
-export default function ReportModal({ worker, lang, onClose, onConfirm }) {
+export default function ReportModal({ worker, lang, fixedFlat, onClose, onConfirm }) {
   const t = strings[lang]
   const [reason, setReason] = useState(null)
   const [flat, setFlat] = useState('')
@@ -16,9 +16,9 @@ export default function ReportModal({ worker, lang, onClose, onConfirm }) {
 
   useEffect(() => {
     setReason(null)
-    setFlat('')
+    setFlat(fixedFlat ?? '')
     setErrors({})
-  }, [worker])
+  }, [worker, fixedFlat])
 
   if (!worker) return null
 
@@ -77,20 +77,35 @@ export default function ReportModal({ worker, lang, onClose, onConfirm }) {
           )}
         </fieldset>
 
-        <Field id="report-flat" label={t.flatLabel} error={errors.flat}>
-          <input
-            id="report-flat"
-            autoComplete="off"
-            value={flat}
-            onChange={(event) => {
-              setFlat(event.target.value)
-              setErrors((e) => ({ ...e, flat: null }))
-            }}
-            placeholder={t.flatPlaceholder}
-            aria-invalid={Boolean(errors.flat)}
-            className={inputClass}
-          />
-        </Field>
+        {fixedFlat ? (
+          <div className="mt-4">
+            <p className="mb-1.5 text-[13px] text-inksoft">{t.flatLabel}</p>
+            <div className="flex h-12 items-center justify-between rounded-[14px] bg-paper px-3.5">
+              <span className="text-[16px] font-semibold text-ink">{fixedFlat}</span>
+              <span className="text-[12px] text-verified">✓ {t.flatFromAccount}</span>
+            </div>
+            {errors.flat && (
+              <p className="mt-1.5 text-[13px] text-danger" role="alert">
+                {errors.flat}
+              </p>
+            )}
+          </div>
+        ) : (
+          <Field id="report-flat" label={t.flatLabel} error={errors.flat}>
+            <input
+              id="report-flat"
+              autoComplete="off"
+              value={flat}
+              onChange={(event) => {
+                setFlat(event.target.value)
+                setErrors((e) => ({ ...e, flat: null }))
+              }}
+              placeholder={t.flatPlaceholder}
+              aria-invalid={Boolean(errors.flat)}
+              className={inputClass}
+            />
+          </Field>
+        )}
 
         <button
           type="submit"

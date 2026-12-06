@@ -12,9 +12,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <script>
       try {
-        if (localStorage.getItem('kaarigar-theme') === 'dark') {
-          document.documentElement.setAttribute('data-theme', 'dark')
-        }
+        var saved = localStorage.getItem('kaarigar-theme')
+        var dark = saved
+          ? saved === 'dark'
+          : window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (dark) document.documentElement.setAttribute('data-theme', 'dark')
       } catch (e) {}
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
