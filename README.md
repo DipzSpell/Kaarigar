@@ -187,7 +187,7 @@ enforces one vouch and one report per flat per worker.
 
 ## Built with
 
-Vite, React and Tailwind CSS. Built in 7 hours at the Rookery AI Hackathon 2026, LTCE, using Kimi K3.
+Vite, React and Tailwind CSS, with an optional Supabase backend.
 
 ## What is built and what is not
 

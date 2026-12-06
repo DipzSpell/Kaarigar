@@ -6,6 +6,8 @@ import { maskPhone } from '../accounts.js'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 import { TabHeader } from './SavedScreen.jsx'
 
+const TEAM = ['Dipanshu Dilip Gupta', 'Vishal Dhirendra Pandey', 'Aniket Rai']
+
 function Row({ children, className = '' }) {
   return (
     <div className={`flex min-h-[60px] items-center gap-3 px-4 py-3 ${className}`}>{children}</div>
@@ -139,9 +141,50 @@ export default function AccountScreen({ lang, onLangChange, theme, onThemeToggle
               </div>
             ))}
           </dl>
-          <p className="hero-faint mt-6 text-[13px]">
-            {t.pitchTeam} · {t.footerNote}
-          </p>
+        </section>
+
+        {/* The full story — the only place the hackathon is mentioned */}
+        <section
+          id="about"
+          className="rounded-2xl border border-line bg-card p-5 shadow-card md:col-span-2 md:p-8"
+          aria-labelledby="story-title"
+        >
+          <h2 id="story-title" className="text-[22px] font-semibold text-ink md:text-[26px]">
+            {t.storyTitle}
+          </h2>
+          <ol className="mt-5 grid gap-5 md:grid-cols-2 md:gap-x-10 md:gap-y-7">
+            {t.story.map((chapter, index) => (
+              <li key={chapter.title} className="flex gap-4">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-ambertint text-[22px]"
+                  aria-hidden="true"
+                >
+                  {chapter.icon}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-[16px] font-semibold text-ink">
+                    <span className="sr-only">{index + 1}. </span>
+                    {chapter.title}
+                  </h3>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-inksoft md:text-[15px]">{chapter.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-8 border-t border-line pt-6">
+            <h3 className="text-[16px] font-semibold text-ink">
+              {t.teamMembersTitle} · {t.pitchTeam}
+            </h3>
+            <ul className="mt-3 flex flex-wrap gap-3" role="list">
+              {TEAM.map((name) => (
+                <li key={name} className="flex items-center gap-2.5 rounded-full border border-line bg-paper py-1.5 pl-1.5 pr-4">
+                  <Avatar name={name} size={32} />
+                  <span className="text-[14px] font-semibold text-ink">{name}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
       </div>
     </>

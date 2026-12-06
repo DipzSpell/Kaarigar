@@ -234,7 +234,6 @@ export default function HomeScreen({
 
         <footer className="mt-10 border-t border-line pt-6 text-center text-[13px] text-inksoft">
           <p className="font-semibold text-ink">{t.title} · {t.pitchTeam}</p>
-          <p className="mt-1">{t.footerNote}</p>
         </footer>
       </div>
     </>

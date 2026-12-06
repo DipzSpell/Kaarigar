@@ -131,10 +131,38 @@ export const strings = {
     experience: 'Experience',
     visitCharge: 'Visit charge',
     kaarigarIn: 'kaarigar in',
-    footerNote: 'Built at Rookery AI Hackathon 2026, LTCE.',
     resultsFor: 'Results',
     shareProfile: 'Share profile',
     shareProfileText: 'Our society recommends',
+    storyTitle: 'Our story',
+    teamMembersTitle: 'The team',
+    story: [
+      {
+        icon: '🔧',
+        title: 'The problem',
+        body: "When the AC breaks or a pipe starts leaking, nobody in a housing society opens Google. They ask a neighbour: \"Who did you call?\" That neighbour has already tested the person — they know if he comes on time and charges fairly. But this knowledge lives only in WhatsApp chats and people's memory. Every new family, every new building, learns the same names again from zero.",
+      },
+      {
+        icon: '💡',
+        title: 'The idea',
+        body: 'Kaarigar writes that neighbour network down. For each society it shows which plumber, electrician or AC mechanic your own neighbours have called — counted by flat number, so one flat is one vouch. No ratings from strangers, no ads, no commission. You call the kaarigar directly, and they keep every rupee.',
+      },
+      {
+        icon: '🛡️',
+        title: 'Built on trust',
+        body: 'Residents log in with their mobile number and their flat, so every vouch really comes from a neighbour. Kaarigar apply with their Aadhaar, photo and references, and our team verifies them before they are listed. Anyone can report a wrong number or a bad experience.',
+      },
+      {
+        icon: '🏁',
+        title: 'How it started',
+        body: 'Kaarigar began at the Rookery AI Hackathon 2026 at LTCE. Team CoDeOn built the first version in 7 hours using Kimi K3 — the society picker, the trades and the neighbour vouch count. Everything you see now — accounts, the kaarigar application and team verification — grew out of that one day.',
+      },
+      {
+        icon: '🚀',
+        title: "What's next",
+        body: 'More societies and villages around Thane and Navi Mumbai, more trades, and real SMS logins — so no building has to re-learn the same names ever again.',
+      },
+    ],
     pitchHeadline:
       "When the AC breaks, you don't open Google. You ask the neighbour.",
     pitchBody:
@@ -274,10 +302,38 @@ export const strings = {
     experience: 'Experience',
     visitCharge: 'Visit charge',
     kaarigarIn: 'kaarigar',
-    footerNote: 'Rookery AI Hackathon 2026, LTCE me banaya.',
     resultsFor: 'Results',
     shareProfile: 'Profile share karo',
     shareProfileText: 'Hamari society recommend karti hai',
+    storyTitle: 'Hamari kahani',
+    teamMembersTitle: 'Team',
+    story: [
+      {
+        icon: '🔧',
+        title: 'Problem',
+        body: 'Jab AC kharab hota hai ya nal tapakne lagta hai, society me koi Google nahi kholta. Padosi se poochte hain: "Aapne kise bulaya tha?" Us padosi ne us kaarigar ko pehle hi test kar liya hai — use pata hai ki wo time pe aata hai ya nahi, rate sahi leta hai ya nahi. Par ye jaankari sirf WhatsApp chats aur logon ki yaad me rehti hai. Har nayi family, har nayi building wahi naam phir se zero se seekhti hai.',
+      },
+      {
+        icon: '💡',
+        title: 'Idea',
+        body: 'Kaarigar us padosi network ko likh deta hai. Har society ke liye ye dikhata hai ki aapke apne padosiyon ne kaunsa plumber, electrician ya AC mechanic bulaya hai — flat number se gina jaata hai, toh ek flat ka ek vouch. Na anjaan logon ki rating, na ads, na commission. Aap kaarigar ko seedha call karte ho, aur poora paisa unka.',
+      },
+      {
+        icon: '🛡️',
+        title: 'Bharose pe bana',
+        body: 'Residents apne mobile number aur flat ke saath login karte hain, toh har vouch sach me ek padosi se aata hai. Kaarigar apna Aadhaar, photo aur reference dekar apply karte hain, aur hamari team unhe verify karti hai, tabhi wo list hote hain. Koi bhi galat number ya bura experience report kar sakta hai.',
+      },
+      {
+        icon: '🏁',
+        title: 'Shuruaat kaise hui',
+        body: 'Kaarigar ki shuruaat LTCE me Rookery AI Hackathon 2026 me hui. Team CoDeOn ne Kimi K3 ki madad se 7 ghante me pehla version banaya — society chunna, kaam ki categories aur padosiyon ka vouch count. Aaj jo kuch dikhta hai — accounts, kaarigar application aur team verification — sab usi ek din se nikla hai.',
+      },
+      {
+        icon: '🚀',
+        title: 'Aage kya',
+        body: 'Thane aur Navi Mumbai ke aas-paas aur societies aur gaon, aur kaam ki categories, aur asli SMS login — taaki kisi building ko wahi naam dobara na seekhne padein.',
+      },
+    ],
     pitchHeadline:
       'Jab AC kharab hota hai, aap Google nahi kholte. Padosi se poochte ho.',
     pitchBody:
@@ -417,10 +473,38 @@ export const strings = {
     experience: 'अनुभव',
     visitCharge: 'विज़िट चार्ज',
     kaarigarIn: 'कारीगर',
-    footerNote: 'Rookery AI Hackathon 2026, LTCE में बनाया।',
     resultsFor: 'नतीजे',
     shareProfile: 'प्रोफ़ाइल शेयर करो',
     shareProfileText: 'हमारी सोसाइटी सुझाती है',
+    storyTitle: 'हमारी कहानी',
+    teamMembersTitle: 'टीम',
+    story: [
+      {
+        icon: '🔧',
+        title: 'समस्या',
+        body: 'जब एसी खराब होता है या नल टपकने लगता है, सोसाइटी में कोई गूगल नहीं खोलता। पड़ोसी से पूछते हैं: "आपने किसे बुलाया था?" उस पड़ोसी ने उस कारीगर को पहले ही परख लिया है — उसे पता है कि वो समय पर आता है या नहीं, रेट सही लेता है या नहीं। पर ये जानकारी सिर्फ़ WhatsApp चैट और लोगों की याद में रहती है। हर नया परिवार, हर नई बिल्डिंग वही नाम फिर से शून्य से सीखती है।',
+      },
+      {
+        icon: '💡',
+        title: 'विचार',
+        body: 'कारीगर उस पड़ोसी नेटवर्क को लिख देता है। हर सोसाइटी के लिए ये दिखाता है कि आपके अपने पड़ोसियों ने कौन सा प्लंबर, इलेक्ट्रिशियन या एसी मैकेनिक बुलाया है — फ्लैट नंबर से गिना जाता है, तो एक फ्लैट का एक वाउच। न अनजान लोगों की रेटिंग, न ऐड, न कमीशन। आप कारीगर को सीधे कॉल करते हो, और पूरा पैसा उनका।',
+      },
+      {
+        icon: '🛡️',
+        title: 'भरोसे पर बना',
+        body: 'रेज़िडेंट अपने मोबाइल नंबर और फ्लैट के साथ लॉगिन करते हैं, तो हर वाउच सच में एक पड़ोसी से आता है। कारीगर अपना आधार, फ़ोटो और रेफ़रेंस देकर आवेदन करते हैं, और हमारी टीम उनकी जाँच करती है, तभी वो लिस्ट होते हैं। कोई भी गलत नंबर या बुरा अनुभव रिपोर्ट कर सकता है।',
+      },
+      {
+        icon: '🏁',
+        title: 'शुरुआत कैसे हुई',
+        body: 'कारीगर की शुरुआत LTCE में Rookery AI Hackathon 2026 में हुई। Team CoDeOn ने Kimi K3 की मदद से 7 घंटे में पहला वर्ज़न बनाया — सोसाइटी चुनना, काम की श्रेणियाँ और पड़ोसियों का वाउच काउंट। आज जो कुछ दिखता है — अकाउंट, कारीगर आवेदन और टीम वेरिफ़िकेशन — सब उसी एक दिन से निकला है।',
+      },
+      {
+        icon: '🚀',
+        title: 'आगे क्या',
+        body: 'ठाणे और नवी मुंबई के आस-पास और सोसाइटी और गाँव, और काम की श्रेणियाँ, और असली SMS लॉगिन — ताकि किसी बिल्डिंग को वही नाम दोबारा न सीखने पड़ें।',
+      },
+    ],
     pitchHeadline:
       'जब एसी खराब होता है, आप गूगल नहीं खोलते। पड़ोसी से पूछते हो।',
     pitchBody:
